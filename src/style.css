@@ -3373,6 +3373,24 @@ html[data-theme='light'][data-accent] {
   height: 100%;
 }
 
+/* the Blender demos: a strip of frames, one shown at a time */
+.demo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 4;
+  background-repeat: no-repeat;
+  background-size: 100% calc(var(--n) * 100%);
+  background-position: 0 calc(var(--i) * 100% / max(var(--n) - 1, 1));
+}
+
+.guide-fig .demo {
+  height: 100%;
+}
+
+img.demo {
+  height: auto;
+}
+
 .guide-fig.paused {
   border-color: var(--muted);
 }

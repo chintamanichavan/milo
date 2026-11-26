@@ -389,7 +389,7 @@ const rect = (x: number, y: number, w: number, h: number): string =>
   `M${f1(x)} ${f1(y)}h${f1(w)}v${f1(h)}h${f1(-w)}z`;
 
 /** a point on the body by name, for equipment to hang from and hands to reach for */
-function joint(b: Body, name: string): Pt {
+export function joint(b: Body, name: string): Pt {
   const front = b.t - 90;
   const i = name.endsWith('F') ? 1 : 0;
   const base = name.replace(/F$/, '');
@@ -897,38 +897,23 @@ export function mistakeStill(fig: Figure, index: number, label = ''): string {
   return s ? svgOf(fig, items(bodyOf(s), fig.moves, [], 0, fig.floor), 'fig-mistake', 1.25, label) : '';
 }
 
+/** the solved body at a phase through the loop, or a mistake; the Blender renders read this */
+export function bodyAt(fig: Figure, phase: number | { mistake: number }): Body {
+  return bodyOf(typeof phase === 'number' ? at(fig, phase).s : fig.mistakes[phase.mistake]);
+}
+
 /** path data for a still, for a canvas to draw with Path2D */
 export function stillItems(fig: Figure, which: number | 'end'): Item[] {
   const { s, level } = pick(fig, which);
   return items(bodyOf(s), fig.moves, fig.glow, level, fig.floor);
 }
 
-export interface Player {
-  stop: () => void;
-  toggle: () => void;
-  paused: () => boolean;
-  /** 0–1 through the loop */
-  seek: (phase: number) => void;
-}
-
-/**
- * A figure that moves: 1.6 s per rep, a tap pauses, a drag scrubs. It stops
- * when it leaves the page and sleeps while it is off screen.
- */
-export function play(host: HTMLElement, fig: Figure, label: string, aspect = 1.25): Player {
+/** Draw the first pose into host and return how to draw any phase after it; ui/scrub moves it. */
+export function mount(host: HTMLElement, fig: Figure, label: string, aspect = 1.25): (phase: number) => void {
   const first = at(fig, 0);
   host.innerHTML = svgOf(fig, items(bodyOf(first.s), fig.moves, fig.glow, first.level, fig.floor), 'fig-live', aspect, label);
-  const svg = host.querySelector('svg')!;
-  const paths = [...svg.querySelectorAll('path')];
-  const LOOP = 1600;
-  let phase = 0;
-  let last = performance.now();
-  let paused = false;
-  let visible = true;
-  let raf = 0;
-  let stopped = false;
-
-  const draw = (): void => {
+  const paths = [...host.querySelectorAll('path')];
+  return (phase) => {
     const { s, level } = at(fig, phase);
     const list = items(bodyOf(s), fig.moves, fig.glow, level, fig.floor);
     for (let i = 0; i < paths.length && i < list.length; i++) {
@@ -936,80 +921,5 @@ export function play(host: HTMLElement, fig: Figure, label: string, aspect = 1.2
       if (p.getAttribute('d') !== list[i].d) p.setAttribute('d', list[i].d);
       if (list[i].o !== undefined) p.style.opacity = f1(list[i].o! * 0.8);
     }
-  };
-  const tick = (now: number): void => {
-    if (stopped) return;
-    if (!svg.isConnected) return stop();
-    const dt = Math.min(64, now - last);
-    last = now;
-    if (!paused && visible && fig.loop.length > 1) {
-      phase = (phase + dt / LOOP) % 1;
-      draw();
-    }
-    raf = requestAnimationFrame(tick);
-  };
-  const io = new IntersectionObserver((entries) => {
-    visible = entries.some((e) => e.isIntersecting);
-  });
-  io.observe(host);
-
-  // a tap pauses, a drag scrubs: left edge is the start, right edge the finish
-  let downX: number | null = null;
-  let moved = false;
-  host.addEventListener('pointerdown', (ev) => {
-    downX = ev.clientX;
-    moved = false;
-    host.setPointerCapture?.(ev.pointerId);
-  });
-  host.addEventListener('pointermove', (ev) => {
-    if (downX === null) return;
-    const dx = ev.clientX - downX;
-    if (Math.abs(dx) > 6) moved = true;
-    if (!moved) return;
-    paused = true;
-    host.classList.add('paused');
-    const rect = host.getBoundingClientRect();
-    phase = Math.max(0, Math.min(1, (ev.clientX - rect.left) / Math.max(1, rect.width))) * 0.5;
-    draw();
-  });
-  host.addEventListener('pointerup', () => {
-    if (downX === null) return;
-    if (!moved) toggle();
-    downX = null;
-  });
-  host.addEventListener('pointercancel', () => (downX = null));
-  host.addEventListener('keydown', (ev) => {
-    if (ev.key === ' ' || ev.key === 'Enter') {
-      ev.preventDefault();
-      toggle();
-    } else if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') {
-      ev.preventDefault();
-      paused = true;
-      host.classList.add('paused');
-      const from = phase > 0.5 ? 1 - phase : phase;
-      phase = Math.max(0, Math.min(0.5, from + (ev.key === 'ArrowRight' ? 0.05 : -0.05)));
-      draw();
-    }
-  });
-
-  function toggle(): void {
-    paused = !paused;
-    host.classList.toggle('paused', paused);
-    last = performance.now();
-  }
-  function stop(): void {
-    stopped = true;
-    cancelAnimationFrame(raf);
-    io.disconnect();
-  }
-  raf = requestAnimationFrame(tick);
-  return {
-    stop,
-    toggle,
-    paused: () => paused,
-    seek: (p: number) => {
-      phase = ((p % 1) + 1) % 1;
-      draw();
-    },
   };
 }

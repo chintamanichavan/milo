@@ -3,7 +3,9 @@ import { closeSheet, sheet } from '../../ui/sheet';
 import { toast } from '../../ui/toast';
 import { alternatives } from '../data';
 import { rate, ratingHtml } from '../evaluate';
-import { mistakeStill, play, prepare, still, stillItems, viewBox, type Figure, type Player } from '../figure';
+import { mistakeStill, mount, prepare, still, stillItems, viewBox, type Figure } from '../figure';
+import { demoMistake, demoMount, demoStill, hasDemo } from '../demos';
+import { drive, type Player } from '../../ui/scrub';
 import { allGuides, guideFor, type Guide } from '../guides';
 import { GEAR_NAMES, LIBRARY, type Exercise } from '../library';
 import { muscleMap, musclesOf } from '../muscles';
@@ -102,12 +104,16 @@ function mistakeFrames(ex: Exercise): Map<number, number> {
 }
 
 function figureBlock(ex: Exercise, fig: Figure): string {
+  const id = posesFor(ex);
+  // the Blender render when there is one, the drawn figure otherwise
+  const pic = (which: 0 | 'end', label: string): string =>
+    hasDemo(id) ? demoStill(id, which === 0 ? 'start' : 'end', label) : still(fig, which, '', 1.25, label);
   if (reducedMotion() || fig.loop.length === 1) {
     const one = fig.loop.length === 1;
     const label = (i: number): string => POSES[posesFor(ex)].frames.filter((f) => f.mistake === undefined)[i]?.label ?? '';
     return `<div class="guide-pair${one ? ' one' : ''}">
-      <figure>${still(fig, 0, '', 1.25, `${ex.name}: ${label(0)}`)}<figcaption>${one ? label(0) || 'hold' : `start · ${label(0)}`}</figcaption></figure>
-      ${one ? '' : `<figure>${still(fig, 'end', '', 1.25, `${ex.name}: ${label(fig.loop.length - 1)}`)}<figcaption>finish · ${label(fig.loop.length - 1)}</figcaption></figure>`}
+      <figure>${pic(0, `${ex.name}: ${label(0)}`)}<figcaption>${one ? label(0) || 'hold' : `start · ${label(0)}`}</figcaption></figure>
+      ${one ? '' : `<figure>${pic('end', `${ex.name}: ${label(fig.loop.length - 1)}`)}<figcaption>finish · ${label(fig.loop.length - 1)}</figcaption></figure>`}
     </div>`;
   }
   return `<div class="guide-fig" tabindex="0" role="button" aria-label="${ex.name}, moving. Tap to pause, drag to scrub."></div>
@@ -147,7 +153,7 @@ function guideBody(ex: Exercise, g: Guide | undefined, where: 'page' | 'sheet'):
         .map((m, i) => {
           const j = drawn.get(i);
           return `<div class="mistake${j !== undefined ? ' drawn' : ''}">
-            ${j !== undefined ? `<span class="mistake-fig">${mistakeStill(fig, j, `Mistake: ${m.what}`)}</span>` : ''}
+            ${j !== undefined ? `<span class="mistake-fig">${hasDemo(ex.id) ? demoMistake(ex.id, j, `Mistake: ${m.what}`) : mistakeStill(fig, j, `Mistake: ${m.what}`)}</span>` : ''}
             <p><b>${m.what}.</b> ${m.fix}.</p></div>`;
         })
         .join('')}</div>`,
@@ -173,7 +179,11 @@ function guideBody(ex: Exercise, g: Guide | undefined, where: 'page' | 'sheet'):
 function start(root: ParentNode, ex: Exercise): Player | null {
   paintMinis(root);
   const host = root.querySelector<HTMLElement>('.guide-fig');
-  return host ? play(host, figureFor(ex), `${ex.name}, moving`) : null;
+  if (!host) return null;
+  const id = posesFor(ex);
+  const fig = figureFor(ex);
+  const draw = hasDemo(id) ? demoMount(host, id, `${ex.name}, moving`) : mount(host, fig, `${ex.name}, moving`);
+  return drive(host, draw, fig.loop.length > 1);
 }
 
 /* ---------- 158. as a page ---------- */
