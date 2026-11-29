@@ -159,15 +159,27 @@ export const progOf = (run: CompletedRun): string => run.prog ?? 'c25k';
 export const runsIn = (state: State, prog = 'c25k'): CompletedRun[] =>
   state.completedRuns.filter((r) => progOf(r) === prog);
 
-/** Where you are now: the run after the last one you finished. */
+/**
+ * The run your place in the plan comes from: the last one you did. A run added by hand
+ * can move you on but never back, so filling in an old one changes nothing.
+ */
+function placeIn(runs: CompletedRun[]): CompletedRun | undefined {
+  let place: CompletedRun | undefined;
+  for (const r of runs) {
+    const behind = place && (r.week < place.week || (r.week === place.week && r.run < place.run));
+    if (!r.manual || !behind) place = r;
+  }
+  return place;
+}
+
+/** Where you are now: the run after that one. */
 export function nextUp(
   state: State,
   prog = 'c25k',
   weeks = TOTAL_WEEKS,
   perWeek = RUNS_PER_WEEK,
 ): { week: number; run: number } | null {
-  const mine = runsIn(state, prog);
-  const last = mine[mine.length - 1];
+  const last = placeIn(runsIn(state, prog));
   if (!last) return { week: 1, run: 1 };
   if (last.run < perWeek) return { week: last.week, run: last.run + 1 };
   if (last.week < weeks) return { week: last.week + 1, run: 1 };

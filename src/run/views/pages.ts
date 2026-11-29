@@ -1,7 +1,7 @@
 import { esc } from '../../ui/dom';
 import { miloMark } from '../../badge';
 import { exportFile, importFile } from '../store';
-import { sheet } from '../../ui/sheet';
+import { closeSheet, sheet } from '../../ui/sheet';
 import { clock, longClock } from '../../ui/time';
 import { toast } from '../../ui/toast';
 import { BAR_SLOTS, ICONS, LINKS, setTabOrder, tabOrder, type Tab } from '../../ui/nav';
@@ -10,6 +10,7 @@ import { distanceLabel, paceLabel, routeSvg } from '../gps';
 import { buildIcs, downloadIcs, nextRunDay } from '../ics';
 import { clearLive } from '../live';
 import { PROGRAMMES, programmeById } from '../plans';
+import { RUNS_PER_WEEK, TOTAL_WEEKS } from '../weeks';
 import { ACCENTS, applyTheme } from '../theme';
 import {
   deleteRun,
@@ -99,8 +100,12 @@ export function runHistoryView(root: HTMLElement): () => void {
        </div>`,
     );
     host.querySelector('#hSave')!.addEventListener('click', () => {
+      const typed = (host.querySelector('#hMin') as HTMLInputElement).value;
+      const minutes = Number(typed);
+      // the box shows whole minutes: left alone, the seconds stay; nonsense changes nothing
+      const changed = typed !== String(Math.round(r.durationSec / 60)) && minutes >= 1;
       updateRun(i, {
-        durationSec: Number((host.querySelector('#hMin') as HTMLInputElement).value) * 60,
+        ...(changed ? { durationSec: Math.round(minutes * 60) } : {}),
         feel: ((host.querySelector('#hFeel') as HTMLSelectElement).value || undefined) as CompletedRun['feel'],
         note: (host.querySelector('#hNote') as HTMLInputElement).value.trim(),
       });
@@ -120,11 +125,23 @@ export function runHistoryView(root: HTMLElement): () => void {
       `<label class="field"><span class="tag">Week</span><input class="num" id="aWeek" value="1"></label>
        <label class="field"><span class="tag">Run</span><input class="num" id="aRun" value="1"></label>
        <label class="field"><span class="tag">Minutes</span><input class="num" id="aMin" value="30"></label>
-       <button class="big tap" data-done="1" id="aSave">LOG IT</button>`,
+       <p class="line sub" id="aWrong" role="alert"></p>
+       <button class="big tap" id="aSave">LOG IT</button>`,
     );
     host.querySelector('#aSave')!.addEventListener('click', () => {
       const num = (id: string): number => Number((host.querySelector(`#${id}`) as HTMLInputElement).value);
+      const within = (n: number, most: number): boolean => Number.isInteger(n) && n >= 1 && n <= most;
+      const wrong = !within(num('aWeek'), TOTAL_WEEKS)
+        ? `Week is 1 to ${TOTAL_WEEKS}.`
+        : !within(num('aRun'), RUNS_PER_WEEK)
+          ? `Run is 1 to ${RUNS_PER_WEEK}.`
+          : !(num('aMin') >= 1 && num('aMin') <= 600)
+            ? 'Minutes is 1 to 600.'
+            : '';
+      host.querySelector('#aWrong')!.textContent = wrong;
+      if (wrong) return;
       recordRun(num('aWeek'), num('aRun'), num('aMin') * 60, { manual: true });
+      closeSheet(host);
       runHistoryView(root);
       toast('Run logged');
     });

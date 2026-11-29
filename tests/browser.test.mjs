@@ -154,6 +154,66 @@ await test('false start', async (page) => {
   t('a minute or more still counts', (await runs(page)).length, 1);
 });
 
+/* ---------- runs added by hand ---------- */
+
+await test('by hand', async (page) => {
+  const done = (...list) => page.evaluate((list) => {
+    const completedRuns = list.map(([week, run, manual]) => ({ week, run, date: new Date().toISOString(), durationSec: 1834, ...(manual ? { manual } : {}) }));
+    localStorage.setItem('c25k.v1', JSON.stringify({ completedRuns }));
+  }, list);
+  const next = async () => {
+    await go(page, '#/run/history');
+    await go(page, '#/');
+    return (await text(page, '.hero h1')).replace(/\s+/g, ' ');
+  };
+  const add = async (week, run, minutes) => {
+    await go(page, '#/run/plans');
+    await go(page, '#/run/history');
+    await page.click('#addRun');
+    await page.fill('#aWeek', week);
+    await page.fill('#aRun', run);
+    await page.fill('#aMin', minutes);
+    await page.click('#aSave');
+    await page.waitForTimeout(400);
+    const open = await page.$('#aWrong');
+    const said = open ? await text(page, '#aWrong') : '';
+    if (open) await page.click('[data-close]');
+    await page.waitForTimeout(300);
+    return said;
+  };
+  await done([5, 1], [5, 2]);
+  await add('3', '1', '30');
+  t('an old run does not move you back', await next(), 'Week 5 · Run 3 of 3');
+  t('but it is logged', (await runs(page)).length, 3);
+  await add('5', '3', '30');
+  t('the run you are due moves you on', await next(), 'Week 6 · Run 1 of 3');
+  await done([5, 2], [4, 1]);
+  t('repeating a week still goes back', await next(), 'Week 4 · Run 2 of 3');
+  await done([9, 3], [2, 1, true]);
+  t('a finished plan stays finished', await next(), 'Couch to 5K · done');
+  await done([2, 1, true]);
+  t('a first run by hand sets your place', await next(), 'Week 2 · Run 2 of 3');
+  await done([5, 2]);
+  t('bad entries say what is wrong', [
+    await add('1', '1', '0'), await add('1', '1', 'x'), await add('0', '1', '30'), await add('10', '1', '30'),
+    await add('1', '4', '30'), await add('1.5', '1', '30'),
+  ], ['Minutes is 1 to 600.', 'Minutes is 1 to 600.', 'Week is 1 to 9.', 'Week is 1 to 9.', 'Run is 1 to 3.', 'Week is 1 to 9.']);
+  t('and log nothing', (await runs(page)).length, 1);
+  const edit = async (fill) => {
+    await go(page, '#/run/plans');
+    await go(page, '#/run/history');
+    await page.click('[data-run]');
+    await fill();
+    await page.click('#hSave');
+    await page.waitForTimeout(400);
+    const [r] = await runs(page);
+    return [r.durationSec, r.note];
+  };
+  t('a note keeps the seconds', await edit(() => page.fill('#hNote', 'windy')), [1834, 'windy']);
+  t('zero minutes changes nothing', await edit(() => page.fill('#hMin', '0')), [1834, 'windy']);
+  t('a real change is kept', await edit(() => page.fill('#hMin', '25')), [1500, 'windy']);
+});
+
 /* ---------- 2. the cool-down ---------- */
 
 await test('cool-down', async (page) => {
