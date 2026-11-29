@@ -254,7 +254,7 @@ await test('every page', async (page) => {
     '#/lift', '#/lift/library', '#/lift/routines', `#/lift/routine/${routine}`, '#/lift/history', '#/lift/body',
     '#/lift/stats', '#/lift/progress', '#/lift/settings', '#/lift/report', '#/lift/data',
     '#/lift/exercise/mine', '#/lift/exercise/mine/guide', '#/lift/exercise/squat/guide',
-    '#/week', '#/week/plan', '#/water', '#/water/stats', '#/water/settings', '#/health', '#/lift/session/',
+    '#/week', '#/week/plan', '#/water', '#/water/stats', '#/water/settings', '#/lift/session/',
   ];
   const leaks = [];
   const look = async (where) => {
@@ -290,6 +290,20 @@ await test('every page', async (page) => {
   await page.evaluate(() => document.querySelector('#finish').click());
   await look('the logged session');
   t('no page runs typed text', leaks, []);
+});
+
+/* ---------- the Health tab is gone ---------- */
+
+await test('health', async (page) => {
+  await page.evaluate(() => localStorage.setItem('c25k.nav.v1', JSON.stringify({ order: ['health', 'run', 'lift', 'week', 'water'] })));
+  await page.reload();
+  await page.waitForSelector('.today');
+  t('a saved bar with Health in it still works', await page.$$eval('.bar-phone a', (x) => x.map((e) => e.dataset.tab)), ['run', 'lift', 'week', 'water']);
+  await page.click('#moreTab');
+  t('More has no Health', await page.$$eval('.sheet a[href*=health]', (x) => x.length), 0);
+  await page.evaluate(() => document.querySelector('.sheet-host').remove());
+  await go(page, '#/health');
+  t('an old Health link opens Run', await page.$$eval('#start', (x) => x.length), 1);
 });
 
 await browser.close();
