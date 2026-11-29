@@ -897,7 +897,7 @@ export function liftSettingsView(root: HTMLElement): () => void {
     <div class="panel">
       <p class="tag">Blocks</p>
       <label class="sw tap"><input type="checkbox" id="deload" ${s.deloadNext ? 'checked' : ''}>
-        <span>Make the next session a deload — lighter, one set fewer</span></label>
+        <span>Make the next session a deload: 15% lighter, one set fewer</span></label>
       ${plan ? `<p class="line sub">Generated plan · week ${s.planWeek}</p>` : ''}
       <label class="field row"><span>Plan week</span>
         <input class="num" id="planWeek" value="${s.planWeek ?? 1}"></label>

@@ -190,6 +190,75 @@ await test('rest', async (page) => {
   t('+30s of rest is remembered', (await lift(page)).rest.squat, 120);
 });
 
+/* ---------- deloads ---------- */
+
+/** one finished session of routine 0: squat at 200, three sets of `reps` */
+const squatted = (page, reps) => page.evaluate((reps) => {
+  const l = JSON.parse(localStorage.getItem('c25k.lift.v1'));
+  l.active = null;
+  l.routines[0].items = [{ exerciseId: 'squat', sets: 3, low: 8, high: 12 }];
+  const sets = [1, 2, 3].map(() => ({ weightLb: 200, reps, done: true, type: 'n' }));
+  l.sessions = [{ date: '2026-01-01T00:00:00Z', routineId: l.routines[0].id, durationSec: 9, entries: [{ exerciseId: 'squat', sets }] }];
+  localStorage.setItem('c25k.lift.v1', JSON.stringify(l));
+}, reps);
+const shape = async (page) => (await lift(page)).active.entries[0].sets.map((s) => s.weightLb);
+const openSession = async (page) => {
+  await go(page, '#/lift');
+  await go(page, `#/lift/session/${(await lift(page)).routines[0].id}`);
+};
+const finishSets = async (page) => {
+  for (const row of await page.$$('.set')) {
+    await (await row.$('.r')).fill('10');
+    await (await row.$('.tick')).click();
+  }
+  await page.click('#finish');
+  await page.waitForSelector('.done.sealed');
+};
+const flipDeload = async (page) => {
+  await go(page, '#/lift/settings');
+  await page.click('label:has(#deload)');
+};
+
+for (const [reps, next] of [[10, 200], [12, 210]])
+  await test('deload', async (page) => {
+    await go(page, '#/lift/session/');
+    await squatted(page, reps);
+    await page.reload();
+    await flipDeload(page);
+    await openSession(page);
+    t('a deload is lighter with a set fewer', await shape(page), [170, 170]);
+    const squat = await text(page, 'a.ex-name');
+    await finishSets(page);
+    const l = await lift(page);
+    t('it is marked, and the switch is off', [l.sessions[1].deload, l.settings.deloadNext], [true, false]);
+    t('it says where the weight goes next', await text(page, '.changes:not(.prs)'), `${squat}: 170 lb → ${next} lb next time`);
+    await openSession(page);
+    t('the next session is back to full weight and sets', await shape(page), [next, next, next]);
+    await finishSets(page);
+    t('a normal session is not marked', (await lift(page)).sessions[2].deload, undefined);
+  });
+
+await test('deload switch', async (page) => {
+  await go(page, '#/lift/session/');
+  await squatted(page, 10);
+  await page.reload();
+  await openSession(page);
+  await flipDeload(page);
+  await openSession(page);
+  t('flipping the switch reaches a session with nothing logged', await shape(page), [170, 170]);
+  await flipDeload(page);
+  await openSession(page);
+  t('and flipping it back does too', await shape(page), [200, 200, 200]);
+  await page.fill('.set .r', '10');
+  await page.click('.set .tick');
+  await flipDeload(page);
+  await openSession(page);
+  t('a session under way stays as it was', await shape(page), [200, 200, 200]);
+  await page.click('#finish');
+  await page.waitForSelector('.done.sealed');
+  t('and leaves the switch for the next one', (await lift(page)).settings.deloadNext, true);
+});
+
 /* ---------- 4 and 5. typed text ---------- */
 
 const NASTY = `a "quoted" & <img src=x onerror="window.__ran=1">'`;

@@ -24,12 +24,18 @@ export interface Suggestion {
 /** one step up that exercise's ladder */
 const up = (lb: number, inc: number): number => (inc > 0 ? lb + inc : lb);
 
-/** about ten percent off, in whole steps, never below one step */
-const down = (lb: number, inc: number): number => {
+/** a fraction off, in whole steps, never below one step */
+const down = (lb: number, inc: number, fraction: number): number => {
   if (inc <= 0) return lb;
-  const drop = Math.max(inc, Math.round((lb * 0.1) / inc) * inc);
-  return Math.max(inc, lb - drop);
+  const drop = Math.max(inc, Math.round((lb * fraction) / inc) * inc);
+  return Math.min(lb, Math.max(inc, lb - drop));
 };
+
+const BACK_OFF = 0.1;
+const DELOAD = 0.15;
+
+/** a deload does one set fewer, but always one */
+export const deloadSets = (sets: number): number => Math.max(1, sets - 1);
 
 /** warm-ups never count towards progression, volume or records */
 const working = (sets: SetLog[]): SetLog[] =>
@@ -37,15 +43,17 @@ const working = (sets: SetLog[]): SetLog[] =>
 
 const topWeight = (sets: SetLog[]): number => Math.max(...working(sets).map((s) => s.weightLb), 0);
 
-/** Double progression: earn the top of the rep range on every set, then add weight.
- *  `past` is that exercise's set lists, oldest first. */
 export interface SuggestOptions {
   /** target RPE for the working sets, if the routine has one */
   rpe?: number;
-  /** a deload week asks for less, on purpose */
+  /** a deload asks for less, on purpose */
   deload?: boolean;
+  /** the latest session was a deload, so `past` ends with the one before it */
+  afterDeload?: boolean;
 }
 
+/** Double progression: earn the top of the rep range on every set, then add weight.
+ *  `past` is that exercise's set lists, oldest first, without deloads. */
 export function suggest(
   past: SetLog[][],
   item: RoutineItem,
@@ -66,12 +74,15 @@ export function suggest(
   const list = reps.join(', ');
   const rpes = sets.map((s) => s.rpe).filter((r): r is number => typeof r === 'number');
 
-  if (options.deload)
-    return {
-      weightLb: down(weight, inc),
-      move: 'down',
-      why: `Deload week — about fifteen percent lighter, one set fewer, and leave two in the tank.`,
-    };
+  if (options.deload) {
+    const light = down(weight, inc, DELOAD);
+    const changes = [
+      ...(light < weight ? [`${light} lb instead of ${weight}`] : []),
+      ...(deloadSets(item.sets) < item.sets ? ['one set fewer'] : []),
+      'leave two reps in the tank',
+    ];
+    return { weightLb: light, move: light < weight ? 'down' : 'hold', why: `Deload: ${changes.join(', ')}.` };
+  }
 
   // autoregulation: what the last session felt like beats what the numbers say
   if (rpes.length >= sets.length && sets.length > 0) {
@@ -104,7 +115,7 @@ export function suggest(
   };
   if (short(last) && short(past[past.length - 2]))
     return {
-      weightLb: down(weight, inc),
+      weightLb: down(weight, inc, BACK_OFF),
       move: 'down',
       why: `Two sessions under ${item.low} reps — drop ten percent and build it back.`,
     };
@@ -112,6 +123,6 @@ export function suggest(
   return {
     weightLb: weight,
     move: 'hold',
-    why: `Last time was ${list} at ${weight} lb — same weight, chase ${item.high} across all sets.`,
+    why: `${options.afterDeload ? 'Before the deload' : 'Last time'} was ${list} at ${weight} lb — same weight, chase ${item.high} across all sets.`,
   };
 }

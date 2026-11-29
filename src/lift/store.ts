@@ -13,6 +13,8 @@ export interface Session {
   entries: Entry[];
   durationSec: number;
   note?: string;
+  /** lighter on purpose; the next session picks up from the one before it */
+  deload?: boolean;
   /** what this session beat */
   prs?: { exerciseId: string; kind: string; value: number }[];
 }
@@ -183,12 +185,16 @@ export function sessionsWith(state: LiftState, exerciseId: string): Session[] {
   );
 }
 
-/** That exercise's past set lists, oldest first. Skipped days do not count. */
+/** That exercise's past set lists, oldest first. Skipped days and deloads do not count. */
 export function pastSets(state: LiftState, exerciseId: string): SetLog[][] {
-  return sessionsWith(state, exerciseId).map(
-    (s) => s.entries.find((e) => e.exerciseId === exerciseId)!.sets,
-  );
+  return sessionsWith(state, exerciseId)
+    .filter((s) => !s.deload)
+    .map((s) => s.entries.find((e) => e.exerciseId === exerciseId)!.sets);
 }
+
+/** was that exercise's latest session a deload? */
+export const afterDeload = (state: LiftState, exerciseId: string): boolean =>
+  !!sessionsWith(state, exerciseId).at(-1)?.deload;
 
 export function restFor(state: LiftState, exerciseId: string): number {
   return state.rest[exerciseId] ?? REST_DEFAULT;

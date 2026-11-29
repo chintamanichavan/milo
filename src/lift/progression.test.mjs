@@ -1,4 +1,4 @@
-import { suggest } from './progression.ts';
+import { deloadSets, suggest } from './progression.ts';
 const item = { exerciseId: 'bench', sets: 3, low: 8, high: 12 };
 const S = (w, ...reps) => reps.map((r) => ({ weightLb: w, reps: r, done: true }));
 let bad = 0;
@@ -20,5 +20,15 @@ t('bodyweight keeps its weight', suggest([S(0, 12, 12, 12)], item, 0).weightLb, 
 t('too few sets logged holds', suggest([S(105, 12, 12)], item, 5).move, 'hold');
 t('a 10 lb ladder steps by exactly 10', suggest([S(135, 12, 12, 12)], item, 10).weightLb, 145);
 t('rounds dumbbell jumps', suggest([S(35, 12, 12, 12)], item, 2.5).weightLb, 37.5);
+
+/* deloads */
+t('a deload is fifteen percent off', suggest([S(200, 10, 10, 10)], item, 5, { deload: true }).weightLb, 170);
+t('in whole steps', suggest([S(135, 10, 10, 10)], item, 10, { deload: true }).weightLb, 115);
+t('a light weight drops one step', suggest([S(20, 10, 10, 10)], item, 5, { deload: true }).weightLb, 15);
+t('a deload never adds weight', suggest([S(2.5, 10, 10, 10)], item, 5, { deload: true }).weightLb, 2.5);
+t('a deload says what it does', suggest([S(200, 10, 10, 10)], item, 5, { deload: true }).why, 'Deload: 170 lb instead of 200, one set fewer, leave two reps in the tank.');
+t('bodyweight only loses a set', suggest([S(0, 10, 10, 10)], item, 0, { deload: true }).why, 'Deload: one set fewer, leave two reps in the tank.');
+t('one set fewer, never none', [deloadSets(3), deloadSets(1)], [2, 1]);
+t('after it, the words do not call the old weight last time', suggest([S(200, 10, 10, 10)], item, 5, { afterDeload: true }).why.startsWith('Before the deload was'), true);
 console.log(bad ? `${bad} FAILED` : 'progression: all green');
 process.exit(bad ? 1 : 0);

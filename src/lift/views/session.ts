@@ -10,8 +10,9 @@ import { GEAR_NAMES } from '../library';
 import { alternatives, type RoutineItem } from '../data';
 import { warmupSets } from '../plan';
 import { findPrs } from '../records';
-import { suggest, type SetLog, type SetType } from '../progression';
+import { deloadSets, suggest, type SetLog, type SetType } from '../progression';
 import {
+  afterDeload,
   exerciseById,
   fromLb,
   loadLift,
@@ -47,21 +48,23 @@ const ghostFor = (past: SetLog[][], index: number): string => {
 
 function begin(state: LiftState, routineId: string): Active {
   const routine = routineById(state, routineId);
+  const deload = !!state.settings.deloadNext;
   return {
     date: new Date().toISOString(),
     routineId: routine.id,
     durationSec: 0,
     startedAt: now(),
     open: 0,
+    deload,
     entries: routine.items.map((entry) => {
       const ex = exerciseById(state, entry.exerciseId);
       const tip = suggest(pastSets(state, entry.exerciseId), entry, ex.inc, {
         rpe: entry.rpe,
-        deload: state.settings.deloadNext,
+        deload,
       });
       return {
         exerciseId: entry.exerciseId,
-        sets: Array.from({ length: entry.sets }, () => ({
+        sets: Array.from({ length: deload ? deloadSets(entry.sets) : entry.sets }, () => ({
           weightLb: tip.weightLb ?? 0,
           reps: 0,
           done: false,
@@ -74,11 +77,14 @@ function begin(state: LiftState, routineId: string): Active {
 
 export function liftSessionView(root: HTMLElement, routineId: string): () => void {
   let state = loadLift();
-  if (
-    !state.active ||
-    (routineId && state.active.routineId !== routineId && setsDone(state.active) === 0)
-  )
+  const untouched = !!state.active && setsDone(state.active) === 0;
+  if (!state.active || (routineId && state.active.routineId !== routineId && untouched))
     state.active = begin(state, routineId || state.routines[0].id);
+  // the deload switch was flipped before any set was logged
+  else if (untouched && !!state.active.deload !== !!state.settings.deloadNext)
+    state.active = begin(state, state.active.routineId);
+  // begun before sessions remembered it themselves
+  else state.active.deload ??= !!state.settings.deloadNext;
   const active = state.active;
   const routine = routineById(state, active.routineId);
   const units = state.settings.units;
@@ -101,7 +107,7 @@ export function liftSessionView(root: HTMLElement, routineId: string): () => voi
     <section class="lift">
       <header class="run-head">
         <span class="tag"><a class="tap" href="#/lift">${esc(routine.name)}</a>${
-          state.settings.deloadNext ? ' · deload' : ''
+          active.deload ? ' · deload' : ''
         }</span>
         <button class="link tap gym-chip" id="gym">${esc(activeGym(state).name)}</button>
         <span class="tag mono" id="clock">0:00</span>
@@ -133,7 +139,11 @@ export function liftSessionView(root: HTMLElement, routineId: string): () => voi
             <span class="tag">${superset}${done} / ${entry.sets.length}</span></button>
             <button class="ex-how tap" data-how="${ex.id}" aria-label="How to do ${esc(ex.name)}">how</button></div>`;
         const past = pastSets(state, entry.exerciseId);
-        const tip = suggest(past, cfg, ex.inc, { rpe: cfg?.rpe, deload: state.settings.deloadNext });
+        const tip = suggest(past, cfg, ex.inc, {
+          rpe: cfg?.rpe,
+          deload: active.deload,
+          afterDeload: afterDeload(state, entry.exerciseId),
+        });
         const rows = entry.sets
           .map((set, j) => {
             const type = set.type ?? 'n';
@@ -155,7 +165,7 @@ export function liftSessionView(root: HTMLElement, routineId: string): () => voi
         return `<div class="ex open">
           <div class="ex-head">
             <a class="ex-name" href="#/lift/exercise/${ex.id}">${esc(ex.name)}</a>
-            <span class="tag">${superset}${cfg?.sets} × ${cfg?.low}–${cfg?.high}${
+            <span class="tag">${superset}${cfg && active.deload ? deloadSets(cfg.sets) : cfg?.sets} × ${cfg?.low}–${cfg?.high}${
               cfg?.rpe ? ` @${cfg.rpe}` : ''
             }</span>
           </div>
@@ -233,12 +243,13 @@ export function liftSessionView(root: HTMLElement, routineId: string): () => voi
       entries: active.entries,
       durationSec: Math.round((now() - active.startedAt) / 1000),
       note: active.note,
+      ...(active.deload ? { deload: true } : {}),
     };
     const history = state.sessions;
     const prs = findPrs(session, history);
     state.sessions.push({ ...session, prs });
     state.active = null;
-    if (state.settings.deloadNext) state.settings.deloadNext = false;
+    if (active.deload) state.settings.deloadNext = false;
     saveLift(state);
     state = loadLift();
     stopRest();
@@ -258,8 +269,8 @@ export function liftSessionView(root: HTMLElement, routineId: string): () => voi
           ...entry.sets.filter((s) => s.done && s.type !== 'w').map((s) => s.weightLb),
           0,
         );
-        return tip.move === 'up' || tip.move === 'down'
-          ? `<li>${esc(ex.name)}: ${showWeight(from, units)} → ${showWeight(tip.weightLb ?? from, units)} next time</li>`
+        return tip.weightLb !== null && tip.weightLb !== from
+          ? `<li>${esc(ex.name)}: ${showWeight(from, units)} → ${showWeight(tip.weightLb, units)} next time</li>`
           : '';
       })
       .join('');

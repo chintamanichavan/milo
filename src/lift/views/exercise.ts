@@ -9,6 +9,7 @@ import { alternatives } from '../data';
 import { epley, recordsFor } from '../records';
 import { suggest, type SetLog } from '../progression';
 import {
+  afterDeload,
   exerciseById,
   fromLb,
   loadLift,
@@ -48,7 +49,7 @@ export function liftExerciseView(root: HTMLElement, id: string): () => void {
     low: 8,
     high: 12,
   };
-  const tip = suggest(pastSets(state, id), item, ex.inc, { rpe: item.rpe });
+  const tip = suggest(pastSets(state, id), item, ex.inc, { rpe: item.rpe, afterDeload: afterDeload(state, id) });
   const records = recordsFor(state.sessions, id);
   const topWeight = records.length ? Math.max(...records.map((r) => r.weight)) : 0;
   const topOneRm = records.length ? Math.max(...records.map((r) => r.oneRm)) : 0;
