@@ -80,7 +80,7 @@ await test('a new build', async (page) => {
   await page.waitForFunction(() => navigator.serviceWorker.controller || navigator.serviceWorker.getRegistration().then((r) => r.active));
   await page.reload(); // controlled from here on, like any launch after the first
   await page.waitForSelector('.today');
-  await running(page);
+  await running(page, 120);
   await page.evaluate(() => (window.__same = true));
   appendFileSync(join(site, 'sw.js'), '\n// a new build');
   t('check for updates finds the new build', await page.evaluate(() => window.__miloUpdate.check()), 'ready');
@@ -134,6 +134,24 @@ await test('discard', async (page) => {
   await page.click('#dropLive');
   t('a run can be discarded', [await stored(page, 'c25k.live.v1'), (await runs(page)).length], [null, 0]);
   t('and START comes back', await page.$$eval('#start', (x) => x.length), 1);
+});
+
+await test('false start', async (page) => {
+  const end = async () => {
+    await page.click('#end');
+    await page.waitForSelector('#start');
+    return [(await runs(page)).length, await stored(page, 'c25k.live.v1')];
+  };
+  await go(page, '#/run/c25k/1/1');
+  t('ending in the 3-2-1 logs nothing', await end(), [0, null]);
+  await running(page, 30);
+  t('nor does ending inside a minute', await end(), [0, null]);
+  await go(page, '#/week');
+  t('and Workout is not ticked', await page.getAttribute('.wk-tick[data-sys=workout]', 'aria-pressed'), 'false');
+  await running(page, 65);
+  await page.click('#end');
+  await page.waitForSelector('.done');
+  t('a minute or more still counts', (await runs(page)).length, 1);
 });
 
 /* ---------- 2. the cool-down ---------- */
@@ -259,6 +277,30 @@ await test('deload switch', async (page) => {
   t('and leaves the switch for the next one', (await lift(page)).settings.deloadNext, true);
 });
 
+/* ---------- empty sessions ---------- */
+
+await test('empty lift', async (page) => {
+  await go(page, '#/lift/session/');
+  await page.fill('.set .r', '8');
+  await page.click('#finish');
+  await page.click('.sheet .big');
+  await page.waitForTimeout(400);
+  t('keep going keeps what was typed', [await page.inputValue('.set .r'), (await lift(page)).sessions.length], ['8', 0]);
+  await page.click('#finish');
+  await page.click('#discard');
+  await page.waitForSelector('#start');
+  t('discard logs nothing and clears the session', [(await lift(page)).sessions.length, (await lift(page)).active], [0, null]);
+  await go(page, '#/week');
+  t('and Workout is not ticked by it', await page.getAttribute('.wk-tick[data-sys=workout]', 'aria-pressed'), 'false');
+  await go(page, '#/lift/session/');
+  await page.fill('.set .r', '8');
+  await page.click('.set .tick');
+  await page.click('#finish');
+  await page.waitForSelector('.done.sealed');
+  await go(page, '#/week');
+  t('one ticked set is a session', await page.getAttribute('.wk-tick[data-sys=workout]', 'aria-pressed'), 'true');
+});
+
 /* ---------- progression ---------- */
 
 await test('progression', async (page) => {
@@ -373,7 +415,12 @@ await test('every page', async (page) => {
       await page.evaluate(() => document.querySelectorAll('.sheet-host').forEach((e) => e.remove()));
     }
   }
-  await page.evaluate(() => document.querySelector('#finish').click());
+  await page.evaluate(() => {
+    document.querySelector('.set .r').value = '8';
+    document.querySelector('.set .tick').click();
+    document.querySelector('#finish').click();
+  });
+  await page.waitForSelector('.done.sealed');
   await look('the logged session');
   t('no page runs typed text', leaks, []);
 });

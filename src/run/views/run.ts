@@ -3,6 +3,7 @@ import { now, whenAdvanced } from '../../clock';
 import { esc, setStyle, setText } from '../../ui/dom';
 import { sheet } from '../../ui/sheet';
 import { clock, shortDuration } from '../../ui/time';
+import { toast } from '../../ui/toast';
 import { cueLine, personaById } from '../coach';
 import { distanceLabel, paceLabel, Tracker } from '../gps';
 import { clearLive, loadLive, resumedPause, saveLive } from '../live';
@@ -15,6 +16,8 @@ import { setResult } from './done';
 const COUNT_IN_MS = 3600;
 const HOLD_MS = 400;
 const SAVE_MS = 5000;
+/** ending sooner than this is a false start, not a run */
+const MIN_RUN_SEC = 60;
 
 interface Spot {
   index: number;
@@ -274,6 +277,12 @@ export function runView(
   function finish(seconds: number, partial: boolean): void {
     if (finished) return;
     finished = true;
+    if (partial && seconds < MIN_RUN_SEC) {
+      clearLive();
+      toast('Under a minute, so not logged');
+      location.hash = '#/';
+      return;
+    }
     stopMetronome();
     beep('done');
     speak(partial ? 'Stopping here. Some is better than none.' : cueLine(persona, 'finish'));

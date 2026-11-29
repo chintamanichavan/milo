@@ -234,7 +234,27 @@ export function liftSessionView(root: HTMLElement, routineId: string): () => voi
     }
   }
 
+  /** with no set ticked there is nothing to log: go back and tick them, or let it go */
+  function askToDiscard(): void {
+    const host = sheet(
+      'No sets ticked',
+      `<p class="line">Only ticked sets are logged, so there is nothing to save yet.</p>
+       <div class="row-actions">
+         <button class="big tap" data-done="1">KEEP GOING</button>
+         <button class="link tap" data-done="1" id="discard">Discard this session</button>
+       </div>`,
+    );
+    host.querySelector('#discard')!.addEventListener('click', () => {
+      finished = true;
+      state = loadLift();
+      state.active = null;
+      saveLift(state);
+      location.hash = '#/lift';
+    });
+  }
+
   function finish(): void {
+    if (setsDone(active) === 0) return askToDiscard();
     finished = true;
     state = loadLift();
     const session = {
