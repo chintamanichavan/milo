@@ -1,4 +1,4 @@
-import { MAX, cleanTask, due, mondayOf, runDays, score, DEFAULT_PLAN } from './model.ts';
+import { MAX, cleanTask, due, mondayOf, previousMonday, runDays, score, DEFAULT_PLAN } from './model.ts';
 let bad = 0;
 const t = (name, got, want) => {
   const ok = JSON.stringify(got) === JSON.stringify(want);
@@ -18,5 +18,9 @@ t('default runs Tue Thu Sat in Run\'s numbering', runDays(DEFAULT_PLAN), [2, 4, 
 t('a Sunday run is day 0', runDays(['lift', 'lift', 'lift', 'lift', 'lift', 'lift', 'run']), [0]);
 t('everything ticked is 22', score(() => true), 22);
 t('a box not due never counts', score((s, d) => s === 'cook' && d === 0), 0);
+const before = (y, m, d) => previousMonday(new Date(y, m, d)).toDateString();
+t('the Monday before, across the spring clock change', before(2027, 2, 17), 'Mon Mar 08 2027');
+t('and the autumn one', before(2026, 10, 4), 'Mon Oct 26 2026');
+t('and the new year', before(2027, 0, 6), 'Mon Dec 28 2026');
 console.log(bad ? `${bad} FAILED` : 'week: all green');
 process.exit(bad ? 1 : 0);

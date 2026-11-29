@@ -532,6 +532,47 @@ await test('default rest', async (page) => {
   t('a broken stored value falls back to 90', near(await timer(), 90), true);
 });
 
+/* ---------- water ---------- */
+
+await test('water', async (page) => {
+  await page.evaluate(() => {
+    const sips = [];
+    const goals = {};
+    const noon = new Date().setHours(12, 0, 0, 0);
+    for (let d = 1; d <= 365; d++) {
+      const day = new Date(noon);
+      day.setDate(day.getDate() - d);
+      goals[day.toLocaleDateString('en-CA')] = 80;
+      for (let i = 0; i < 8; i++) sips.push({ id: `${d}-${i}`, at: +day + i * 6e5, made: +day + i, drinkId: 'water', oz: 12 });
+    }
+    localStorage.setItem('c25k.water.v1', JSON.stringify({ sips, goals, migrated: true }));
+  });
+  await page.reload();
+  await go(page, '#/water');
+  const ms = await page.evaluate(() => {
+    const from = performance.now();
+    document.querySelector('[data-drink]').click();
+    return performance.now() - from;
+  });
+  t(`a tap after a year is quick (${Math.round(ms)} ms)`, ms < 400, true);
+  const water = await stored(page, 'c25k.water.v1');
+  t('the drink is logged', water.sips.length, 365 * 8 + 1);
+  t('and a year of meeting the goal is noticed', [!!water.earned['streak-30'], !!water.earned['pet-elephant']], [true, true]);
+});
+
+/* ---------- the week ---------- */
+
+await test('last fix', async () => {
+  const context = await browser.newContext({ timezoneId: 'America/Chicago', serviceWorkers: 'block' });
+  const page = await context.newPage();
+  await page.clock.setFixedTime(new Date('2027-03-17T18:00:00Z'));
+  await page.goto(url);
+  await page.evaluate(() => localStorage.setItem('c25k.week.v1', JSON.stringify({ reviews: { '2027-03-08': { slipped: '', fix: 'Sleep by eleven' } } })));
+  await go(page, '#/week');
+  t("last week's fix survives the clock change", (await text(page, '.hero')).includes('Sleep by eleven'), true);
+  await context.close();
+});
+
 /* ---------- progression ---------- */
 
 await test('progression', async (page) => {

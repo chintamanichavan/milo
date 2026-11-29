@@ -3,7 +3,7 @@ import { now } from '../../clock';
 import { esc } from '../../ui/dom';
 import { dayKey } from '../../ui/time';
 import { toast } from '../../ui/toast';
-import { COOK, DAYS, KINDS, MAX, SYSTEMS, cleanTask, due, mondayOf, weekDates, weekday, type System } from '../model';
+import { COOK, DAYS, KINDS, MAX, SYSTEMS, cleanTask, due, previousMonday, weekDates, weekday, type System } from '../model';
 import { canTick, isTicked, loadWeek, logged, planFor, saveWeek, setPlan, toggle, weekScore } from '../store';
 
 function subNav(active: string): string {
@@ -41,7 +41,7 @@ export function weekView(root: HTMLElement): () => void {
     const done = logs.get(key);
     const workout = done ? `${kind.line} · logged in ${done === 'run' ? 'Run' : 'Lift'}` : `${kind.line} · ${state.settings.workoutAt}`;
     const study = day < 5 ? state.settings.studyWeekday : state.settings.studyWeekend;
-    const lastMonday = new Date(mondayOf(today).getTime() - 7 * 86_400_000);
+    const lastMonday = previousMonday(today);
     const lastFix = state.reviews[dayKey(lastMonday)]?.fix;
     const review = state.reviews[keys[0]] ?? { slipped: '', fix: '' };
     const got = weekScore(state, logs, today);

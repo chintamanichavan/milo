@@ -76,6 +76,13 @@ export function mondayOf(d: Date): Date {
   return m;
 }
 
+/** the Monday before that one, by the calendar: a week with a clock change is not 168 hours */
+export function previousMonday(d: Date): Date {
+  const m = mondayOf(d);
+  m.setDate(m.getDate() - 7);
+  return m;
+}
+
 export const weekDates = (d: Date): Date[] => {
   const m = mondayOf(d);
   return DAYS.map((_, i) => new Date(m.getFullYear(), m.getMonth(), m.getDate() + i));

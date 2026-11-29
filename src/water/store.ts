@@ -262,17 +262,38 @@ export const goalOn = (state: WaterState, date: string): number =>
 
 /* ---------- what was drunk ---------- */
 
-export const sipsOn = (state: WaterState, date = today()): Sip[] =>
-  state.sips.filter((s) => dayOf(s.at) === date).sort((a, b) => a.at - b.at);
+/**
+ * Sips by day. Streaks and badges ask for every day in turn, so a list is sorted into days
+ * once and remembered; a list that has grown since is sorted again.
+ */
+const dayIndex = new WeakMap<Sip[], { size: number; byDay: Map<string, Sip[]> }>();
 
-export const rawOf = (sips: Sip[]): number => sips.reduce((sum, s) => sum + s.oz, 0);
+function sipsByDay(sips: Sip[]): Map<string, Sip[]> {
+  const known = dayIndex.get(sips);
+  if (known?.size === sips.length) return known.byDay;
+  const byDay = new Map<string, Sip[]>();
+  for (const sip of [...sips].sort((a, b) => a.at - b.at)) {
+    const day = dayOf(sip.at);
+    const list = byDay.get(day);
+    if (list) list.push(sip);
+    else byDay.set(day, [sip]);
+  }
+  dayIndex.set(sips, { size: sips.length, byDay });
+  return byDay;
+}
 
-export const effectiveOf = (state: WaterState, sips: Sip[]): number =>
+export const sipsOn = (state: WaterState, date = today()): readonly Sip[] => sipsByDay(state.sips).get(date) ?? [];
+
+export const rawOf = (sips: readonly Sip[]): number => sips.reduce((sum, s) => sum + s.oz, 0);
+
+export const effectiveOf = (state: WaterState, sips: readonly Sip[]): number =>
   sips.reduce((sum, s) => sum + s.oz * drinkById(state, s.drinkId).factor, 0);
 
 export const effectiveOn = (state: WaterState, date = today()): number => effectiveOf(state, sipsOn(state, date));
 
 export const metOn = (state: WaterState, date: string): boolean => {
+  // a dry day needs no goal worked out
+  if (!sipsOn(state, date).length) return false;
   const goal = goalOn(state, date);
   return goal > 0 && effectiveOn(state, date) >= goal - 0.05;
 };
@@ -355,8 +376,7 @@ export function bestStreak(state: WaterState): number {
 }
 
 export const daysMet = (state: WaterState): number => {
-  const days = new Set(state.sips.map((s) => dayOf(s.at)));
-  return [...days].filter((d) => metOn(state, d)).length;
+  return [...sipsByDay(state.sips).keys()].filter((d) => metOn(state, d)).length;
 };
 
 /** share of the last seven days that met the goal */
@@ -524,7 +544,7 @@ export const unlocked = (state: WaterState, id: CharacterId): boolean => id === 
 
 /** everything a companion can be waiting for, counted */
 export function progressCounts(state: WaterState, best = bestStreak(state)): Record<Exclude<UnlockKind, 'start'>, number> {
-  const days = [...new Set(state.sips.map((s) => dayOf(s.at)))];
+  const days = [...sipsByDay(state.sips).keys()];
   const metDays = days.filter((d) => metOn(state, d));
   return {
     met: metDays.length,

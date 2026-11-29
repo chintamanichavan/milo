@@ -24,5 +24,9 @@ export function shortDuration(sec: number): string {
   return sec < 120 ? `${sec}″` : `${+(sec / 60).toFixed(1)}′`;
 }
 
-export const dayKey = (d: Date | string = new Date()): string =>
-  new Date(d).toLocaleDateString('en-CA');
+/** "2026-09-23", in local time; built by hand because toLocaleDateString is ten times slower */
+export function dayKey(d: Date | string = new Date()): string {
+  const day = new Date(d);
+  const two = (n: number): string => String(n).padStart(2, '0');
+  return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
+}
