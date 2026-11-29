@@ -2,9 +2,9 @@ import { esc } from '../../ui/dom';
 import { miloMark } from '../../badge';
 import { barList } from '../../ui/chart';
 import { liftSubNav } from './pages';
-import { REST_DEFAULT } from '../data';
 import {
   daysAgo,
+  defaultRest,
   exerciseById,
   loadLift,
   weeklyVolume,
@@ -106,7 +106,7 @@ export function liftTodayView(root: HTMLElement): () => void {
           active ? 'in progress' : last ? `last ${daysAgo(last.date)}` : 'not yet done'
         }</span></h1>
         <p class="line">${esc(up.ids.map((id) => exerciseById(state, id).name).join(' · '))}</p>
-        <p class="line sub">${up.ids.length} exercises · ${up.sets} sets · ${REST_DEFAULT}s rest</p>
+        <p class="line sub">${up.ids.length} exercises · ${up.sets} sets · ${defaultRest(state)}s rest</p>
         <a class="big tap" id="start" href="#/lift/session/${up.id}">${
           active ? 'CONTINUE' : 'START'
         }</a>`

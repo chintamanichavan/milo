@@ -15,6 +15,8 @@ import { generatePlan, isDeloadWeek, phaseFor, type Answers } from '../plan';
 import { recordsFor, standardFor } from '../records';
 import {
   addCustomExercise,
+  defaultRest,
+  restFor,
   deleteRoutine,
   deleteSession,
   exerciseById,
@@ -836,7 +838,7 @@ export function routineEditView(root: HTMLElement, id: string): () => void {
         `<label class="field row"><span>Sets</span><input class="num" id="eSets" value="${it.sets}"></label>
          <label class="field row"><span>From</span><input class="num" id="eLow" value="${it.low}"></label>
          <label class="field row"><span>To</span><input class="num" id="eHigh" value="${it.high}"></label>
-         <label class="field row"><span>Rest (s)</span><input class="num" id="eRest" value="${it.restSec ?? state.settings.restSec}"></label>
+         <label class="field row"><span>Rest (s)</span><input class="num" id="eRest" inputmode="numeric" value="${it.restSec ?? ''}" placeholder="${restFor(state, it.exerciseId)}"></label>
          <label class="field row"><span>Target RPE</span><input class="num" id="eRpe" value="${it.rpe ?? ''}"></label>
          <label class="field"><span class="tag">Note</span><input class="dest" id="eNote" value="${esc(it.note ?? '')}"></label>
          <div class="chips" id="presets">${REP_PRESETS.map(
@@ -856,7 +858,8 @@ export function routineEditView(root: HTMLElement, id: string): () => void {
         it.sets = num('#eSets');
         it.low = num('#eLow');
         it.high = num('#eHigh');
-        it.restSec = num('#eRest');
+        // an empty box follows the default, now and when it changes
+        it.restSec = num('#eRest') > 0 ? num('#eRest') : undefined;
         it.rpe = num('#eRpe') || undefined;
         it.note = (host.querySelector('#eNote') as HTMLInputElement).value.trim() || undefined;
         saveRoutine(routine);
@@ -892,7 +895,8 @@ export function liftSettingsView(root: HTMLElement): () => void {
     <div class="panel">
       <p class="tag">Rest</p>
       <label class="field row"><span>Default rest (s)</span>
-        <input class="num" id="rest" value="${s.restSec}"></label>
+        <input class="num" id="rest" inputmode="numeric" value="${defaultRest(state)}"></label>
+      <p class="line sub">For every exercise without a rest of its own.</p>
     </div>
     ${gymsPanel(state)}
     <div class="panel">
@@ -911,9 +915,12 @@ export function liftSettingsView(root: HTMLElement): () => void {
     setLiftSettings({ units: chip.dataset.unit as 'lb' | 'kg' });
     liftSettingsView(root);
   });
-  root.querySelector('#rest')!.addEventListener('change', (ev) =>
-    setLiftSettings({ restSec: Number((ev.target as HTMLInputElement).value) }),
-  );
+  root.querySelector('#rest')!.addEventListener('change', (ev) => {
+    const sec = Math.round(Number((ev.target as HTMLInputElement).value));
+    if (sec >= 5 && sec <= 900) setLiftSettings({ restSec: sec });
+    else toast('Rest is 5 to 900 seconds');
+    liftSettingsView(root);
+  });
   bindGymsPanel(root, () => liftSettingsView(root));
   root.querySelector('#deload')!.addEventListener('change', (ev) =>
     setLiftSettings({ deloadNext: (ev.target as HTMLInputElement).checked }),

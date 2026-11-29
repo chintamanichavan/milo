@@ -104,7 +104,7 @@ export const ALL_GEAR: Gear[] = [
 
 const defaults = (): LiftSettings => ({
   units: 'lb',
-  restSec: 90,
+  restSec: REST_DEFAULT,
   barLb: 45,
   plates: [45, 35, 25, 10, 5, 2.5],
   gyms: [],
@@ -212,8 +212,12 @@ export function pastSets(state: LiftState, exerciseId: string): SetLog[][] {
 export const afterDeload = (state: LiftState, exerciseId: string): boolean =>
   !!sessionsWith(state, exerciseId).at(-1)?.deload;
 
+/** the rest you set for everything; a number that makes no sense counts as unset */
+export const defaultRest = (state: LiftState): number =>
+  state.settings.restSec > 0 ? state.settings.restSec : REST_DEFAULT;
+
 export function restFor(state: LiftState, exerciseId: string): number {
-  return state.rest[exerciseId] ?? REST_DEFAULT;
+  return state.rest[exerciseId] ?? defaultRest(state);
 }
 
 export function volumeOf(session: Session): number {

@@ -483,6 +483,55 @@ await test('reordered', async (page) => {
   t('a kept swap finds its exercise in a reordered routine', l.routines[0].items.at(-1).exerciseId, l.active.entries[0].exerciseId);
 });
 
+/* ---------- default rest ---------- */
+
+await test('default rest', async (page) => {
+  const set = async (value) => {
+    await go(page, '#/lift/settings');
+    await page.fill('#rest', value);
+    await page.press('#rest', 'Tab');
+    await page.waitForTimeout(200);
+  };
+  /** what the timer starts at for the open exercise */
+  const timer = async () => {
+    await go(page, '#/lift/session/');
+    await page.fill('.set:not(.done) .r', '8');
+    await page.click('.set:not(.done) .tick');
+    await page.waitForTimeout(250);
+    const [m, s] = (await text(page, '#restClock')).split(':').map(Number);
+    return m * 60 + s;
+  };
+  const near = (got, want) => got <= want && got >= want - 2;
+  await set('150');
+  await go(page, '#/lift');
+  t('the board shows the default rest', (await text(page, '.hero')).includes('150s rest'), true);
+  t('the timer uses it', near(await timer(), 150), true);
+  await set('nonsense');
+  t('nonsense is refused', [(await lift(page)).settings.restSec, await page.inputValue('#rest')], [150, '150']);
+  await set('0');
+  t('so is zero', (await lift(page)).settings.restSec, 150);
+
+  const routine = (await lift(page)).routines[0].id;
+  const edit = async (value) => {
+    await go(page, '#/lift/routines');
+    await go(page, `#/lift/routine/${routine}`);
+    await page.click('[data-edit="0"]');
+    if (value !== undefined) await page.fill('#eRest', value);
+    await page.click('#eSave');
+    await page.waitForTimeout(400);
+    return (await lift(page)).routines[0].items[0].restSec;
+  };
+  t('editing an exercise does not pin the default', await edit(), undefined);
+  t('its own rest is kept', await edit('45'), 45);
+  await change(page, 'l.active = null; l.sessions = [];');
+  t('and wins over the default', near(await timer(), 45), true);
+  t('clearing it goes back to the default', await edit(''), undefined);
+  await change(page, "l.active = null; l.rest = { squat: 200 };");
+  t('+30s remembered for an exercise still wins', near(await timer(), 200), true);
+  await change(page, 'l.active = null; l.rest = {}; l.settings.restSec = null;');
+  t('a broken stored value falls back to 90', near(await timer(), 90), true);
+});
+
 /* ---------- progression ---------- */
 
 await test('progression', async (page) => {
