@@ -214,6 +214,43 @@ await test('by hand', async (page) => {
   t('a real change is kept', await edit(() => page.fill('#hMin', '25')), [1500, 'windy']);
 });
 
+/* ---------- GPS ---------- */
+
+await test('gps', async (page) => {
+  const context = page.context();
+  await context.grantPermissions(['geolocation']);
+  const at = (x, accuracy = 5) => context.setGeolocation({ latitude: 41.88, longitude: -87.63 + x / 82_790, accuracy });
+  const walk = async (from, to, step = 8) => {
+    for (let x = from; x <= to; x += step) {
+      await at(x);
+      await page.waitForTimeout(250);
+    }
+  };
+  // Date is sped up so a step every quarter second is a believable speed
+  await page.evaluate(() => {
+    localStorage.setItem('c25k.v1', JSON.stringify({ completedRuns: [], settings: { gps: true, units: 'km' } }));
+  });
+  await at(0);
+  const km = async () => parseFloat(await text(page, '#dist'));
+  await running(page);
+  await page.evaluate(() => { const real = Date.now; const t0 = real(); Date.now = () => t0 + (real() - t0) * 5; });
+  await walk(0, 200);
+  const moved = await km();
+  t('a run counts distance', moved >= 0.16 && moved <= 0.22, true);
+  await page.focus('#stage');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#stage.paused');
+  await walk(208, 400);
+  t('a pause counts none', await km(), moved);
+  await page.keyboard.press('Enter');
+  await walk(408, 500);
+  const after = await km();
+  t('resuming counts on, without the part walked paused', after > moved && after <= moved + 0.11, true);
+  await at(520, 90);
+  await page.waitForTimeout(400);
+  t('a poor fix says so', (await text(page, '#dist')).endsWith('weak signal'), true);
+});
+
 /* ---------- 2. the cool-down ---------- */
 
 await test('cool-down', async (page) => {

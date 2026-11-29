@@ -35,10 +35,34 @@ export function haversineKm(a: Fix, b: Fix): number {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
+/** a fix less sure than this, in metres, is not used */
+const MAX_ACCURACY_M = 30;
+/** nobody moves faster than this on foot, in metres a second: the fix is wrong */
+const MAX_SPEED = 12;
+/** this many wild fixes in a row means it was the earlier ones that were wrong */
+const WILD_LIMIT = 3;
+/** a pace older than this is no longer what you are doing */
+const STALE_MS = 15_000;
+
+/**
+ * How far from the last counted point before a move counts. Noise makes a standing phone
+ * wander, and adding up every wobble stretches a run, so the noisier the fix the bigger
+ * the step it has to show. The numbers come from simulated tracks of a known length.
+ */
+const minStepM = (accuracy: number): number => Math.max(10, 2 * accuracy);
+
 /** Follows the run, and keeps distance per segment kind so splits are honest. */
 export class Tracker {
   private watch = 0;
   private fixes: Fix[] = [];
+  /** the last point distance was counted to, and the last believable fix of any kind */
+  private anchor: Fix | null = null;
+  private last: Fix | null = null;
+  /** runSec and walkSec when the anchor was set */
+  private runSecAt = 0;
+  private walkSecAt = 0;
+  private wild = 0;
+  private counting = false;
   private kind: 'run' | 'walk' = 'walk';
   distanceKm = 0;
   runKm = 0;
@@ -46,31 +70,73 @@ export class Tracker {
   runSec = 0;
   walkSec = 0;
   lastSpeedKmh = 0;
+  /** the latest fix was too unsure to use */
+  weak = false;
 
   start(onFix?: () => void): boolean {
     if (!navigator.geolocation) return false;
     this.watch = navigator.geolocation.watchPosition(
-      (pos) => {
-        const fix = { lat: pos.coords.latitude, lon: pos.coords.longitude, t: Date.now() };
-        const last = this.fixes[this.fixes.length - 1];
-        if (last) {
-          const step = haversineKm(last, fix);
-          const hours = (fix.t - last.t) / 3_600_000;
-          // a runner never jumps 150 m between fixes; anything bigger is the GPS lying
-          if (step < 0.15) {
-            this.distanceKm += step;
-            this.lastSpeedKmh = hours > 0 ? step / hours : this.lastSpeedKmh;
-            if (this.kind === 'run') this.runKm += step;
-            else this.walkKm += step;
-          }
-        }
-        this.fixes.push(fix);
+      ({ coords }) => {
+        this.add({ lat: coords.latitude, lon: coords.longitude, t: Date.now() }, coords.accuracy);
         onFix?.();
       },
       () => {},
       { enableHighAccuracy: true, maximumAge: 2000, timeout: 10_000 },
     );
     return true;
+  }
+
+  /** nothing counts until the run is under way, or while it is paused */
+  go(): void {
+    this.counting = true;
+  }
+
+  pause(): void {
+    this.counting = false;
+    this.anchor = null;
+    this.last = null;
+    this.wild = 0;
+    this.lastSpeedKmh = 0;
+  }
+
+  add(fix: Fix, accuracy: number): void {
+    this.weak = accuracy > MAX_ACCURACY_M;
+    if (!this.counting || this.weak) return;
+    if (!this.anchor || !this.last) return this.drop(fix);
+
+    const sec = (fix.t - this.last.t) / 1000;
+    if (haversineKm(this.last, fix) * 1000 > MAX_SPEED * Math.max(sec, 1)) {
+      if (++this.wild >= WILD_LIMIT) this.drop(fix);
+      return;
+    }
+    this.wild = 0;
+    this.last = fix;
+
+    const step = haversineKm(this.anchor, fix);
+    if (step * 1000 < minStepM(accuracy)) {
+      if (fix.t - this.anchor.t > STALE_MS) this.lastSpeedKmh = 0;
+      return;
+    }
+    const hours = (fix.t - this.anchor.t) / 3_600_000;
+    if (hours > 0) this.lastSpeedKmh = step / hours;
+    this.distanceKm += step;
+    // a step can straddle a change from walk to run; time says how much was which
+    const ran = this.runSec - this.runSecAt;
+    const walked = this.walkSec - this.walkSecAt;
+    const share = ran + walked > 0 ? ran / (ran + walked) : this.kind === 'run' ? 1 : 0;
+    this.runKm += step * share;
+    this.walkKm += step * (1 - share);
+    this.drop(fix);
+  }
+
+  /** measure from here on */
+  private drop(fix: Fix): void {
+    this.anchor = fix;
+    this.last = fix;
+    this.wild = 0;
+    this.runSecAt = this.runSec;
+    this.walkSecAt = this.walkSec;
+    this.fixes.push(fix);
   }
 
   state(): TrackState {
@@ -80,6 +146,9 @@ export class Tracker {
 
   restore(saved: TrackState): void {
     Object.assign(this, saved);
+    this.anchor = this.last = this.fixes.at(-1) ?? null;
+    this.runSecAt = this.runSec;
+    this.walkSecAt = this.walkSec;
   }
 
   /** the engine tells the tracker what the runner is doing */

@@ -144,10 +144,13 @@ export function runView(
 
   if (live) cues.push(...live.cues);
   if (live?.track) tracker?.restore(live.track);
+  if (live && pausedAt === null) tracker?.go();
+  else if (live) tracker?.pause();
   if (tracker && !tracker.start(() => paintDistance())) distEl.textContent = 'no location';
 
   function paintDistance(): void {
     if (!tracker) return;
+    if (tracker.weak) return setText(distEl, `${distanceLabel(tracker.distanceKm, settings.units)} · weak signal`);
     setText(distEl, `${distanceLabel(tracker.distanceKm, settings.units)} · ${paceLabel(
       tracker.lastSpeedKmh > 0.5 ? 3600 / tracker.lastSpeedKmh : 0,
       settings.units,
@@ -170,6 +173,7 @@ export function runView(
     }
     if (left <= 0) {
       counting = false;
+      tracker?.go();
       stage.dataset.phase = 'run';
     }
   }
@@ -306,6 +310,7 @@ export function runView(
     if (on === (pausedAt !== null) || counting || finished) return;
     if (on) {
       pausedAt = now();
+      tracker?.pause();
       stage.classList.add('paused');
       showHint();
       liveEl.textContent = 'Paused';
@@ -314,6 +319,7 @@ export function runView(
     } else {
       pausedFor += now() - (pausedAt ?? now());
       pausedAt = null;
+      tracker?.go();
       stage.classList.remove('paused');
       showHint();
       liveEl.textContent = 'Running again';
