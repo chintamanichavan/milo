@@ -3,6 +3,8 @@
  * without pulling each tab's code into the first paint.
  */
 export const RUN_KEY = 'c25k.v1';
+/** the run in progress, if there is one; never part of a backup */
+export const LIVE_KEY = 'c25k.live.v1';
 export const LIFT_KEY = 'c25k.lift.v1';
 /**
  * The Focus, Cook, Fuel and Habits tabs are gone; backups still carry their old data so it is

@@ -1,10 +1,11 @@
+import { esc } from './dom';
 /** A bottom sheet on a phone, a centred panel on a wide screen. */
 export function sheet(title: string, body: string): HTMLElement {
   const host = document.createElement('div');
   host.className = 'sheet-host';
   host.innerHTML = `<div class="sheet-back"></div>
-    <div class="sheet" role="dialog" aria-label="${title}" tabindex="-1">
-      <header><span class="tag">${title}</span>
+    <div class="sheet" role="dialog" aria-label="${esc(title)}" tabindex="-1">
+      <header><span class="tag">${esc(title)}</span>
         <button class="link tap" data-close="1">Close</button></header>
       <div class="sheet-body">${body}</div>
     </div>`;

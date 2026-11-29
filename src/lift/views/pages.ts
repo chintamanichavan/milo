@@ -1,3 +1,4 @@
+import { esc } from '../../ui/dom';
 import { miloMark } from '../../badge';
 import { bindBodyPanels, bodyPanels } from '../../body/views';
 import { addWeight, loadWeights, trend as weightTrend } from '../../body/weight';
@@ -100,11 +101,11 @@ export function libraryView(root: HTMLElement): () => void {
           .map(
             (e) => `<details class="day ex-row"><summary>
               <span class="mini-fig" data-fig="${e.id}"></span>
-              <span>${state.favourites.includes(e.id) ? '★ ' : ''}${e.name}</span>
-              <span class="sub">${e.muscle} · ${GEAR_NAMES[e.gear] ?? e.gear}</span></summary>
+              <span>${state.favourites.includes(e.id) ? '★ ' : ''}${esc(e.name)}</span>
+              <span class="sub">${esc(e.muscle)} · ${GEAR_NAMES[e.gear] ?? e.gear}</span></summary>
               ${imgFor(e.id) ? `<span class="ex-photo" data-photo="${imgFor(e.id)}"></span>` : ''}
-              <p class="line sub">${e.how}</p>
-              <p class="line sub">Also works: ${e.also || '—'}</p>
+              <p class="line sub">${esc(e.how)}</p>
+              <p class="line sub">Also works: ${esc(e.also || '—')}</p>
               <p class="line sub">${ratingHtml(e)}</p>
               <div class="ex-foot">
                 <button class="link tap" data-fav="${e.id}">${
@@ -154,7 +155,7 @@ export function libraryView(root: HTMLElement): () => void {
       <div class="chips" id="gears">
         <button class="chip tap on" data-gear="">any kit</button>
         ${GEARS.map((g) => `<button class="chip tap" data-gear="${g}">${GEAR_NAMES[g]}</button>`).join('')}
-        <button class="chip tap" id="mine">at ${activeGym(state).name}</button>
+        <button class="chip tap" id="mine">at ${esc(activeGym(state).name)}</button>
         <button class="chip tap" id="faves">★ favourites</button>
         <button class="chip tap" id="addEx">+ custom</button>
         <a class="chip tap" href="#/lift/print">print all</a>
@@ -274,7 +275,7 @@ export function liftHistoryView(root: HTMLElement): () => void {
     .map(
       ({ s, i }) => `<tr data-session="${i}">
         <td>${new Date(s.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</td>
-        <td>${state.routines.find((r) => r.id === s.routineId)?.name ?? s.routineId}</td>
+        <td>${esc(state.routines.find((r) => r.id === s.routineId)?.name ?? s.routineId)}</td>
         <td class="mono">${setsDone(s)} sets · ${showWeight(volumeOf(s), units)}</td>
         <td class="mono">${clock(s.durationSec)}</td></tr>`,
     )
@@ -305,12 +306,12 @@ export function liftHistoryView(root: HTMLElement): () => void {
         month: 'short',
         day: 'numeric',
       }),
-      `<p class="line">${state.routines.find((r) => r.id === session.routineId)?.name ?? ''} · ${setsDone(
+      `<p class="line">${esc(state.routines.find((r) => r.id === session.routineId)?.name ?? '')} · ${setsDone(
         session,
       )} sets · ${showWeight(volumeOf(session), units)}</p>
        ${session.entries
          .map(
-           (e) => `<p class="line sub"><b>${exerciseById(state, e.exerciseId).name}</b> ${e.sets
+           (e) => `<p class="line sub"><b>${esc(exerciseById(state, e.exerciseId).name)}</b> ${e.sets
              .filter((x) => x.done)
              .map((x) => `${fromLb(x.weightLb, units)}×${x.reps}`)
              .join(', ')}</p>`,
@@ -503,7 +504,7 @@ export function progressView(root: HTMLElement): () => void {
       const oneRm = best.length ? Math.max(...best.map((b) => b.oneRm)) : 0;
       const series = best.map((b) => Math.round(b.oneRm));
       return `<div class="panel">
-        <p class="tag">${exerciseById(state, id).name}<span>${
+        <p class="tag">${esc(exerciseById(state, id).name)}<span>${
           oneRm ? showWeight(Math.round(oneRm), units) : '—'
         }</span></p>
         ${series.length > 1 ? lineChart(series, 'estimated 1RM') : '<p class="line sub">Log it twice and a line appears.</p>'}
@@ -572,12 +573,12 @@ export function routinesView(root: HTMLElement): () => void {
     ${[...folders.entries()]
       .map(
         ([folder, list]) => `<div class="panel">
-          <p class="tag">${folder}</p>
+          <p class="tag">${esc(folder)}</p>
           ${list
             .map((r) => {
               const last = lastPerformed(state, r.id);
               return `<div class="routine-row">
-                <a class="ex-name" href="#/lift/routine/${r.id}">${r.name}</a>
+                <a class="ex-name" href="#/lift/routine/${r.id}">${esc(r.name)}</a>
                 <span class="tag">${r.items.length} exercises${
                   last
                     ? ` · last ${new Date(last.date).toLocaleDateString('en-US', {
@@ -634,7 +635,7 @@ export function routinesView(root: HTMLElement): () => void {
            <option value="intermediate">a year or two in</option>
            <option value="advanced">experienced</option>
          </select></label>
-       <p class="line sub">Built from what ${activeGym(loadLift()).name} has: ${activeGym(loadLift())
+       <p class="line sub">Built from what ${esc(activeGym(loadLift()).name)} has: ${activeGym(loadLift())
          .equipment.map((g) => GEAR_NAMES[g])
          .join(', ')}. Change it in Settings.</p>
        <label class="field"><span class="tag">Session length</span>
@@ -658,14 +659,14 @@ export function routinesView(root: HTMLElement): () => void {
       const known = loadLift();
       const preview = sheet(
         plan.name,
-        `<p class="line sub">${plan.shape} · built for ${activeGym(known).name}</p>
+        `<p class="line sub">${plan.shape} · built for ${esc(activeGym(known).name)}</p>
          ${plan.routines
            .map(
-             (r) => `<div class="plan-day"><p class="tag">${r.name}</p>${r.items
+             (r) => `<div class="plan-day"><p class="tag">${esc(r.name)}</p>${r.items
                .map(
                  (it) => `<a class="plan-ex tap" href="#/lift/exercise/${it.exerciseId}/guide" data-done="1">
                    <span class="mini-fig" data-fig="${it.exerciseId}"></span>
-                   <b>${exerciseById(known, it.exerciseId).name}</b>
+                   <b>${esc(exerciseById(known, it.exerciseId).name)}</b>
                    <span class="tag">${it.sets} × ${it.low}–${it.high}</span></a>`,
                )
                .join('')}</div>`,
@@ -699,7 +700,7 @@ export function routineEditView(root: HTMLElement, id: string): () => void {
     .map(
       (it, i) => `<div class="routine-item" data-i="${i}">
         <div class="routine-head">
-          <b>${exerciseById(state, it.exerciseId).name}</b>
+          <b>${esc(exerciseById(state, it.exerciseId).name)}</b>
           <span class="tag">${it.group ? `superset ${it.group} · ` : ''}${it.sets} × ${it.low}–${it.high}</span>
         </div>
         <div class="ex-foot">
@@ -718,8 +719,8 @@ export function routineEditView(root: HTMLElement, id: string): () => void {
     'routines',
     `<div class="hero">
       <p class="tag section"><a class="tap" href="#/lift/routines">← Routines</a></p>
-      <input class="dest big-input" id="rName" value="${routine.name}" aria-label="routine name">
-      <input class="dest" id="rFolder" value="${routine.folder ?? ''}" placeholder="folder" aria-label="folder">
+      <input class="dest big-input" id="rName" value="${esc(routine.name)}" aria-label="routine name">
+      <input class="dest" id="rFolder" value="${esc(routine.folder ?? '')}" placeholder="folder" aria-label="folder">
       <div class="chips">
         <button class="chip tap" id="addItem">+ exercise</button>
         <a class="chip tap" href="#/lift/session/${routine.id}">start it</a>
@@ -756,8 +757,8 @@ export function routineEditView(root: HTMLElement, id: string): () => void {
         .slice(0, 24);
       host.querySelector('#pickList')!.innerHTML = list
         .map(
-          (e) => `<button class="card tap" data-done="1" data-add="${e.id}"><b>${e.name}</b>
-            <span class="tag">${e.muscle}</span></button>`,
+          (e) => `<button class="card tap" data-done="1" data-add="${e.id}"><b>${esc(e.name)}</b>
+            <span class="tag">${esc(e.muscle)}</span></button>`,
         )
         .join('');
     };
@@ -813,7 +814,7 @@ export function routineEditView(root: HTMLElement, id: string): () => void {
         `Swap ${current.name}`,
         `<div class="cards swap-cards">${alternatives(current, 10, activeGym(state).equipment)
           .map(
-            (a) => `<button class="card tap" data-done="1" data-alt="${a.id}"><b>${a.name}</b>
+            (a) => `<button class="card tap" data-done="1" data-alt="${a.id}"><b>${esc(a.name)}</b>
               <span class="tag">${a.muscle} · ${GEAR_NAMES[a.gear]}</span>${ratingHtml(a)}</button>`,
           )
           .join('')}</div>`,
@@ -836,7 +837,7 @@ export function routineEditView(root: HTMLElement, id: string): () => void {
          <label class="field row"><span>To</span><input class="num" id="eHigh" value="${it.high}"></label>
          <label class="field row"><span>Rest (s)</span><input class="num" id="eRest" value="${it.restSec ?? state.settings.restSec}"></label>
          <label class="field row"><span>Target RPE</span><input class="num" id="eRpe" value="${it.rpe ?? ''}"></label>
-         <label class="field"><span class="tag">Note</span><input class="dest" id="eNote" value="${it.note ?? ''}"></label>
+         <label class="field"><span class="tag">Note</span><input class="dest" id="eNote" value="${esc(it.note ?? '')}"></label>
          <div class="chips" id="presets">${REP_PRESETS.map(
            (p) => `<button class="chip tap" data-preset="${p.low}-${p.high}">${p.name} ${p.low}–${p.high}</button>`,
          ).join('')}</div>

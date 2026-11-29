@@ -4,6 +4,17 @@ export interface Fix {
   t: number;
 }
 
+/** what a Tracker needs to carry on after a reload */
+export interface TrackState {
+  fixes: Fix[];
+  kind: 'run' | 'walk';
+  distanceKm: number;
+  runKm: number;
+  walkKm: number;
+  runSec: number;
+  walkSec: number;
+}
+
 export interface TrackSummary {
   distanceKm: number;
   path: [number, number, number][];
@@ -28,7 +39,6 @@ export function haversineKm(a: Fix, b: Fix): number {
 export class Tracker {
   private watch = 0;
   private fixes: Fix[] = [];
-  private kindAt: ('run' | 'walk')[] = [];
   private kind: 'run' | 'walk' = 'walk';
   distanceKm = 0;
   runKm = 0;
@@ -55,13 +65,21 @@ export class Tracker {
           }
         }
         this.fixes.push(fix);
-        this.kindAt.push(this.kind);
         onFix?.();
       },
       () => {},
       { enableHighAccuracy: true, maximumAge: 2000, timeout: 10_000 },
     );
     return true;
+  }
+
+  state(): TrackState {
+    const { fixes, kind, distanceKm, runKm, walkKm, runSec, walkSec } = this;
+    return { fixes, kind, distanceKm, runKm, walkKm, runSec, walkSec };
+  }
+
+  restore(saved: TrackState): void {
+    Object.assign(this, saved);
   }
 
   /** the engine tells the tracker what the runner is doing */

@@ -1,3 +1,4 @@
+import { esc } from '../../ui/dom';
 import { miloMark } from '../../badge';
 import { now } from '../../clock';
 import { downloadIcs } from '../../run/ics';
@@ -192,8 +193,8 @@ export function waterTodayView(root: HTMLElement): () => void {
             <div class="wl-grid" id="drinks">
               ${panelDrinks(state)
                 .map(
-                  (d) => `<button class="wl-drink tap" data-drink="${d.id}" aria-label="${d.name}, ${amount(cupOverride ?? cupFor(state, d.id), unit)}">
-                    ${glyph(d.glyph, 26)}<b>${d.name}</b>
+                  (d) => `<button class="wl-drink tap" data-drink="${d.id}" aria-label="${esc(d.name)}, ${amount(cupOverride ?? cupFor(state, d.id), unit)}">
+                    ${glyph(d.glyph, 26)}<b>${esc(d.name)}</b>
                     <span class="mono">${amount(cupOverride ?? cupFor(state, d.id), unit)}${d.factor !== 1 ? ` · ×${d.factor}` : ''}</span>
                   </button>`,
                 )
@@ -215,7 +216,7 @@ export function waterTodayView(root: HTMLElement): () => void {
                       ([h, list]) => `<div class="wl-hour"><span class="mono">${hourLabel(h)}</span><div>${list
                         .map(
                           (s) => `<button class="wl-sip tap" data-sip="${s.id}">${glyph(drinkById(state, s.drinkId).glyph, 16)}
-                            ${drinkById(state, s.drinkId).name} ${amount(s.oz, unit)}${s.note ? ' ·' : ''}</button>`,
+                            ${esc(drinkById(state, s.drinkId).name)} ${amount(s.oz, unit)}${s.note ? ' ·' : ''}</button>`,
                         )
                         .join('')}</div></div>`,
                     )
@@ -309,8 +310,8 @@ function catalogue(done: () => void): void {
          (k) => `<div class="wl-kind" data-kind="${k}"><p class="tag">${k}</p>${list
            .filter((d) => (d.kind ?? 'yours') === k)
            .map(
-             (d) => `<button class="food-row tap wl-cat" data-pour="${d.id}" data-name="${d.name.toLowerCase()}">
-               <span>${glyph(d.glyph, 18)} ${d.name}</span>
+             (d) => `<button class="food-row tap wl-cat" data-pour="${d.id}" data-name="${esc(d.name.toLowerCase())}">
+               <span>${glyph(d.glyph, 18)} ${esc(d.name)}</span>
                <span class="mono">${amount(cupFor(state, d.id), unit)} · ×${d.factor}${d.kcalPer8 ? ` · ${Math.round((d.kcalPer8 * cupFor(state, d.id)) / 8)} kcal` : ''}</span>
              </button>`,
            )
@@ -362,14 +363,14 @@ function sipSheet(id: string | null, done: () => void): void {
   const host = sheet(
     sip ? 'Edit drink' : 'Log an earlier drink',
     `<div class="chips" id="pick">${allDrinks(state)
-      .map((d) => `<button class="chip tap${d.id === drinkId ? ' on' : ''}" data-pick="${d.id}">${d.name}</button>`)
+      .map((d) => `<button class="chip tap${d.id === drinkId ? ' on' : ''}" data-pick="${d.id}">${esc(d.name)}</button>`)
       .join('')}</div>
      <label class="field row"><span>Amount (${unit})</span><input class="num" id="sipAmount" inputmode="decimal"
        value="${toUnit(sip?.oz ?? cupFor(state, drinkId), unit)}"></label>
      <label class="field row"><span>Day</span><input class="num" id="sipDay" type="date" value="${day}"></label>
      <label class="field row"><span>Time</span><input class="num" id="sipTime" type="time"
        value="${two(when.getHours())}:${two(when.getMinutes())}"></label>
-     <input class="dest" id="sipNote" placeholder="a note, if you like" value="${sip?.note ?? ''}">
+     <input class="dest" id="sipNote" placeholder="a note, if you like" value="${esc(sip?.note ?? '')}">
      <button class="big tap" id="sipSave" data-done="1">${sip ? 'SAVE' : 'LOG IT'}</button>
      ${sip ? '<button class="link tap" id="sipDelete" data-done="1">Delete this drink</button>' : ''}`,
   );
@@ -407,7 +408,7 @@ function drinkSheet(id: string | null, done: () => void): void {
   let pick: GlyphId = drink?.glyph ?? 'bottle';
   const host = sheet(
     drink ? 'Edit drink' : 'A drink of your own',
-    `<input class="dest" id="dName" placeholder="what is it? (kombucha, horchata…)" value="${drink?.name ?? ''}">
+    `<input class="dest" id="dName" placeholder="what is it? (kombucha, horchata…)" value="${esc(drink?.name ?? '')}">
      <p class="tag">Glyph</p>
      <div class="wl-glyphs" id="dGlyph">${GLYPH_PICKS.map(
        (g) => `<button class="wl-glyph tap${g === pick ? ' on' : ''}" data-glyph="${g}" aria-label="${g}">${glyph(g, 22)}</button>`,
@@ -509,13 +510,13 @@ function recapCard(state: WaterState, ym: string): string {
   return `<div class="wl-recap" id="recap">
     <p class="tag">Your ${new Date(Number(ym.slice(0, 4)), Number(ym.slice(5)) - 1, 1).toLocaleDateString('en-US', { month: 'long' })}</p>
     <b class="wl-identity">${r.identity}</b>
-    <p class="line sub">${r.why}</p>
+    <p class="line sub">${esc(r.why)}</p>
     <div class="wl-nums">
       <div><b class="mono">${amount(r.counted, unit)}</b><span class="tag">counted</span></div>
       <div><b class="mono">${r.daysMet}/${r.daysLogged}</b><span class="tag">days on goal</span></div>
       <div><b class="mono">${r.bestStreak}</b><span class="tag">best streak</span></div>
       <div><b class="mono">${r.drinks}</b><span class="tag">drinks</span></div>
-      <div><b class="mono">${r.favourite ?? '—'}</b><span class="tag">favourite</span></div>
+      <div><b class="mono">${esc(r.favourite ?? '—')}</b><span class="tag">favourite</span></div>
       <div><b class="mono">${r.bestHour === null ? '—' : hourLabel(r.bestHour)}</b><span class="tag">best hour</span></div>
     </div>
   </div>`;
@@ -747,7 +748,7 @@ export function waterSettingsView(root: HTMLElement): void {
           .join('')}
         <label class="field"><span class="tag">One tap from More pours</span>
           <select class="dest" id="quick">${allDrinks(state)
-            .map((d) => `<option value="${d.id}"${d.id === s.quick ? ' selected' : ''}>${d.name}</option>`)
+            .map((d) => `<option value="${d.id}"${d.id === s.quick ? ' selected' : ''}>${esc(d.name)}</option>`)
             .join('')}</select></label>
       </div>
       <div class="panel">
@@ -769,10 +770,10 @@ export function waterSettingsView(root: HTMLElement): void {
         <ol class="wl-pinned" id="pinned">${s.panel
           .map((id) => {
             const d = drinkById(state, id);
-            return `<li data-pin-row="${id}">${glyph(d.glyph, 18)}<b>${d.name}</b>
-              <button class="link tap" data-shift="-1" aria-label="Move ${d.name} up">↑</button>
-              <button class="link tap" data-shift="1" aria-label="Move ${d.name} down">↓</button>
-              <button class="link tap" data-unpin="${id}" aria-label="Unpin ${d.name}">✕</button></li>`;
+            return `<li data-pin-row="${id}">${glyph(d.glyph, 18)}<b>${esc(d.name)}</b>
+              <button class="link tap" data-shift="-1" aria-label="Move ${esc(d.name)} up">↑</button>
+              <button class="link tap" data-shift="1" aria-label="Move ${esc(d.name)} down">↓</button>
+              <button class="link tap" data-unpin="${id}" aria-label="Unpin ${esc(d.name)}">✕</button></li>`;
           })
           .join('')}</ol>
         <p class="line sub">Pin any drink below with ☆; the grid follows this order.</p>
@@ -788,8 +789,8 @@ export function waterSettingsView(root: HTMLElement): void {
               const caf = d.caffeinePer8 ? ` · ${Math.round((d.caffeinePer8 * cup) / 8)} mg caffeine` : '';
               const kcal = ` · ${d.kcalPer8 ? Math.round((d.kcalPer8 * cup) / 8) : 0} kcal`;
               return `<div class="wl-trow${hidden ? ' off' : ''}">
-                <span class="wl-tname">${glyph(d.glyph, 18)}<span><b>${d.name}</b><small class="mono">×${d.factor}${caf}${kcal}</small></span></span>
-                <span class="wl-tact">${sizeSelect(d)}<button class="link tap" data-pin="${d.id}" aria-pressed="${pinned}" aria-label="${pinned ? 'Unpin' : 'Pin'} ${d.name}">${pinned ? '★' : '☆'}</button><button class="link tap" data-hide="${d.id}" aria-pressed="${hidden}" aria-label="${hidden ? 'Show' : 'Hide'} ${d.name}">${hidden ? 'show' : 'hide'}</button></span>
+                <span class="wl-tname">${glyph(d.glyph, 18)}<span><b>${esc(d.name)}</b><small class="mono">×${d.factor}${caf}${kcal}</small></span></span>
+                <span class="wl-tact">${sizeSelect(d)}<button class="link tap" data-pin="${d.id}" aria-pressed="${pinned}" aria-label="${pinned ? 'Unpin' : 'Pin'} ${esc(d.name)}">${pinned ? '★' : '☆'}</button><button class="link tap" data-hide="${d.id}" aria-pressed="${hidden}" aria-label="${hidden ? 'Show' : 'Hide'} ${esc(d.name)}">${hidden ? 'show' : 'hide'}</button></span>
               </div>`;
             })
             .join('')}
@@ -801,7 +802,7 @@ export function waterSettingsView(root: HTMLElement): void {
         ${
           state.customs.length
             ? state.customs
-                .map((d) => `<button class="food-row tap wl-custom" data-edit="${d.id}"><span>${glyph(d.glyph, 18)} ${d.name}</span>
+                .map((d) => `<button class="food-row tap wl-custom" data-edit="${d.id}"><span>${glyph(d.glyph, 18)} ${esc(d.name)}</span>
                   <span class="mono">×${d.factor} · ${amount(d.defaultOz, unit)}</span></button>`)
                 .join('')
             : '<p class="line sub">Kombucha, horchata, whatever you drink — give it a factor and a cup.</p>'

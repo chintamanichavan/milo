@@ -1,3 +1,4 @@
+import { esc } from '../ui/dom';
 import { DEMOS } from './demos.gen';
 
 /**
@@ -10,7 +11,7 @@ import { DEMOS } from './demos.gen';
 export const hasDemo = (id: string): boolean => id in DEMOS && !matchMedia('(min-width: 700px)').matches;
 
 const strip = (id: string, i: number, cls: string, label: string): string =>
-  `<div class="demo${cls ? ` ${cls}` : ''}" role="img" aria-label="${label}"
+  `<div class="demo${cls ? ` ${cls}` : ''}" role="img" aria-label="${esc(label)}"
     style="--n:${DEMOS[id][0]};--i:${i};background-image:url(/demos/${id}.webp)"></div>`;
 
 /** the start or the finish of the rep */
@@ -20,7 +21,7 @@ export function demoStill(id: string, which: 'start' | 'end', label: string): st
 
 /** the mistake at that index among the exercise's mistakes, or nothing */
 export function demoMistake(id: string, j: number, label: string): string {
-  return j < DEMOS[id][1] ? `<img class="demo demo-m" src="/demos/${id}-m${j}.webp" alt="${label}" decoding="async">` : '';
+  return j < DEMOS[id][1] ? `<img class="demo demo-m" src="/demos/${id}-m${j}.webp" alt="${esc(label)}" decoding="async">` : '';
 }
 
 /** Show the first frame in host and return how to show any phase; ui/scrub moves it. */

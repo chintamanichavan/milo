@@ -1,0 +1,299 @@
+// Drives the built app in Chromium. Builds into a temporary folder, never dist/, because dist/ is live.
+// SITE=/path/to/build tests a build that already exists.
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, cpSync, createReadStream, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { extname, join, normalize } from 'node:path';
+import { chromium } from 'playwright';
+
+const dir = mkdtempSync(join(tmpdir(), 'milo-test-'));
+const site = join(dir, 'site');
+if (process.env.SITE) cpSync(process.env.SITE, site, { recursive: true });
+else execFileSync('npx', ['vite', 'build', '--outDir', site, '--logLevel', 'error'], { stdio: 'inherit' });
+
+const TYPES = {
+  '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json',
+};
+const server = createServer((req, res) => {
+  const path = normalize(new URL(req.url, 'http://x').pathname);
+  const file = join(site, path === '/' ? 'index.html' : path);
+  if (!existsSync(file)) return res.writeHead(404).end();
+  res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
+  createReadStream(file).pipe(res);
+});
+await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+const url = `http://127.0.0.1:${server.address().port}/?test=1`;
+const browser = await chromium.launch();
+
+let bad = 0;
+const t = (name, got, want) => {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  if (!ok) bad++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`, ok ? '' : `\n  got ${JSON.stringify(got)}\n want ${JSON.stringify(want)}`);
+};
+
+/** a fresh phone: its own storage, with the service worker off unless the test is about it */
+async function phone(serviceWorkers = 'block') {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers });
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  await page.goto(url);
+  await page.waitForSelector('.today');
+  return page;
+}
+async function test(name, body, serviceWorkers) {
+  const page = await phone(serviceWorkers);
+  try {
+    await body(page);
+  } catch (err) {
+    bad++;
+    console.log(`FAIL ${name}\n  ${err.message.split('\n')[0]}`);
+  }
+  await page.context().close();
+}
+const go = async (page, hash) => {
+  await page.evaluate((h) => (location.hash = h), hash);
+  await page.waitForTimeout(400);
+};
+const stored = (page, key) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), key);
+const lift = (page) => stored(page, 'c25k.lift.v1');
+const runs = async (page) => (await stored(page, 'c25k.v1'))?.completedRuns ?? [];
+const text = (page, sel) => page.$eval(sel, (e) => e.textContent.trim());
+const seconds = async (page) => {
+  const [m, s] = (await text(page, '#elapsed')).split(':').map(Number);
+  return m * 60 + s;
+};
+/** past the 3-2-1 and then `sec` into the run */
+async function running(page, sec = 0) {
+  await go(page, '#/run/c25k/1/1');
+  await page.waitForSelector('#stage[data-phase=run]');
+  if (sec) await page.evaluate((s) => window.__c25k.tick(s), sec);
+  await page.waitForTimeout(300);
+}
+
+/* ---------- 1. a run survives ---------- */
+
+await test('a new build', async (page) => {
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(() => navigator.serviceWorker.controller || navigator.serviceWorker.getRegistration().then((r) => r.active));
+  await page.reload(); // controlled from here on, like any launch after the first
+  await page.waitForSelector('.today');
+  await running(page);
+  await page.evaluate(() => (window.__same = true));
+  appendFileSync(join(site, 'sw.js'), '\n// a new build');
+  t('check for updates finds the new build', await page.evaluate(() => window.__miloUpdate.check()), 'ready');
+  await page.waitForTimeout(2500);
+  t('a new build does not reload a run', await page.evaluate(() => window.__same === true), true);
+  await page.click('#end');
+  await page.waitForSelector('.done');
+  t('or the finish screen', await page.evaluate(() => window.__same === true), true);
+  await Promise.all([page.waitForEvent('load'), go(page, '#/')]);
+  t('it reloads once the run is put away', await page.evaluate(() => window.__same), undefined);
+  t('and the run was kept', (await runs(page)).length, 1);
+}, 'allow');
+
+await test('a quick reload', async (page) => {
+  await running(page);
+  await page.waitForTimeout(1500);
+  const before = await seconds(page);
+  await page.reload();
+  await page.waitForSelector('#stage[data-phase=run]');
+  const after = await seconds(page);
+  t('a quick reload carries on', after >= before && after < before + 6, true);
+  t('and is not paused', await page.$eval('#stage', (e) => e.classList.contains('paused')), false);
+});
+
+await test('a long absence', async (page) => {
+  await running(page, 600);
+  await go(page, '#/lift');
+  await page.evaluate(() => {
+    const live = JSON.parse(localStorage.getItem('c25k.live.v1'));
+    for (const k of ['startedAt', 'seenAt']) live[k] -= 3 * 3600_000;
+    localStorage.setItem('c25k.live.v1', JSON.stringify(live));
+  });
+  await go(page, '#/');
+  t('Today offers the run back', await page.$$eval('#resume', (x) => x.length), 1);
+  await page.click('#resume');
+  await page.waitForSelector('#stage.paused');
+  const at = await seconds(page);
+  t('hours away count as a pause', at >= 600 && at < 606, true);
+  t('and nothing was logged', (await runs(page)).length, 0);
+  await page.click('#count');
+  await page.waitForTimeout(1300);
+  t('a tap resumes it', (await seconds(page)) > at, true);
+  await page.click('#end');
+  await page.waitForSelector('.done');
+  t('ending clears it', [await stored(page, 'c25k.live.v1'), (await runs(page)).length], [null, 1]);
+});
+
+await test('discard', async (page) => {
+  await running(page);
+  await go(page, '#/');
+  await page.click('#dropLive');
+  t('a run can be discarded', [await stored(page, 'c25k.live.v1'), (await runs(page)).length], [null, 0]);
+  t('and START comes back', await page.$$eval('#start', (x) => x.length), 1);
+});
+
+/* ---------- 2. the cool-down ---------- */
+
+await test('cool-down', async (page) => {
+  await running(page, 26 * 60);
+  await page.click('#hint .tap');
+  await page.waitForTimeout(400);
+  t('stretches open over the run', await page.$$eval('.sheet .moves li', (x) => x.length), 6);
+  t('the run is still there', await page.evaluate(() => location.hash), '#/run/c25k/1/1');
+  t('and still counting', (await seconds(page)) >= 26 * 60, true);
+});
+
+/* ---------- 3. an open session keeps its hands off ---------- */
+
+await test('gyms', async (page) => {
+  await go(page, '#/lift/session/');
+  await go(page, '#/lift/settings');
+  await page.click('#gymAdd');
+  await go(page, '#/lift');
+  t('a gym added from a session stays', (await lift(page)).settings.gyms.length, 2);
+});
+
+await test('import', async (page) => {
+  const backup = join(dir, 'backup.json');
+  const session = { date: '2026-01-01T00:00:00Z', routineId: 'a', entries: [], durationSec: 9 };
+  writeFileSync(backup, JSON.stringify({ run: { completedRuns: [] }, lift: { sessions: [session] } }));
+  await go(page, '#/lift/session/');
+  await go(page, '#/run/settings');
+  await page.setInputFiles('#import', backup);
+  await page.waitForTimeout(300);
+  await go(page, '#/lift');
+  t('an imported backup stays', (await lift(page)).sessions.length, 1);
+});
+
+await test('swap', async (page) => {
+  await go(page, '#/lift/session/');
+  await page.click('[data-swap]');
+  await page.click('label:has(#forever)');
+  await page.click('[data-alt]');
+  await page.waitForTimeout(300);
+  const l = await lift(page);
+  t('a kept swap reaches the routine', l.routines[0].items[0].exerciseId, l.active.entries[0].exerciseId);
+  t('and is a different exercise', l.routines[0].items[0].exerciseId === 'squat', false);
+});
+
+await test('rest', async (page) => {
+  await go(page, '#/lift/session/');
+  await page.fill('.set .w', '100');
+  await page.fill('.set .r', '8');
+  await page.click('.set .tick');
+  await page.click('#plus');
+  await go(page, '#/lift');
+  t('+30s of rest is remembered', (await lift(page)).rest.squat, 120);
+});
+
+/* ---------- 4 and 5. typed text ---------- */
+
+const NASTY = `a "quoted" & <img src=x onerror="window.__ran=1">'`;
+
+await test('notes', async (page) => {
+  await go(page, '#/lift/session/');
+  const note = async (value) => {
+    await page.click('[data-note]');
+    if (value) await page.fill('#exNote', value);
+    await page.click('#noteSave');
+    await page.waitForTimeout(400);
+  };
+  await note('felt "easy" & <quick>');
+  await note();
+  t('a lift note survives a second save', (await lift(page)).active.entries[0].note, 'felt "easy" & <quick>');
+  t('and reads as typed', await text(page, '.note-line'), 'felt "easy" & <quick>');
+});
+
+await test('shared link', async (page) => {
+  const shared = { v: 1, name: NASTY, items: [{ exerciseId: 'nope', name: NASTY, sets: NASTY, low: 8, high: 12, rpe: NASTY }] };
+  await go(page, `#/lift/import?d=${Buffer.from(JSON.stringify(shared)).toString('base64url')}`);
+  await page.waitForTimeout(500);
+  t('a shared link cannot run code', await page.evaluate(() => window.__ran), undefined);
+  t('its name reads as written', await text(page, 'h1'), NASTY);
+  await page.click('#adopt');
+  await page.waitForTimeout(300);
+  const added = (await lift(page)).routines.at(-1);
+  t('nonsense numbers become defaults', [added.items[0].sets, added.items[0].rpe], [3, undefined]);
+});
+
+await test('every page', async (page) => {
+  await go(page, '#/lift/session/');
+  await page.evaluate((bad) => {
+    const key = 'c25k.lift.v1';
+    const l = JSON.parse(localStorage.getItem(key));
+    l.customs = [{ id: 'mine', name: bad, muscle: bad, also: bad, gear: 'barbell', inc: 5, how: bad }];
+    for (const r of l.routines) Object.assign(r, { name: bad, folder: bad }), (r.items[0].exerciseId = 'mine'), (r.items[0].note = bad);
+    l.settings.gyms[0].name = bad;
+    const sets = [{ weightLb: 100, reps: 8, done: true, type: 'n' }];
+    const entries = [{ exerciseId: 'mine', sets, note: bad }];
+    const prs = [{ exerciseId: 'mine', kind: 'weight', value: 100 }];
+    for (const d of [2, 1, 0])
+      l.sessions.push({ date: new Date(Date.now() - d * 864e5).toISOString(), routineId: l.routines[0].id, entries, durationSec: 60, note: bad, prs });
+    l.sessions.push({ date: new Date().toISOString(), routineId: bad, entries, durationSec: 60, note: bad });
+    l.active.entries[0] = { exerciseId: 'mine', sets: [{ weightLb: 100, reps: 8, done: false, type: 'n' }], note: bad };
+    localStorage.setItem(key, JSON.stringify(l));
+    const date = new Date().toISOString();
+    const run = { week: 1, run: 1, date, durationSec: 60, note: bad, prog: bad };
+    const settings = { graduateName: bad };
+    localStorage.setItem('c25k.v1', JSON.stringify({ completedRuns: [run], settings, flags: { graduated: true } }));
+    const drink = { id: 'd1', name: bad, factor: 1, glyph: 'glass', defaultOz: 8, kind: 'tea & coffee', custom: true };
+    const sip = { id: 's1', at: Date.now(), made: Date.now(), drinkId: 'd1', oz: 8, note: bad };
+    const water = { customs: [drink], sips: [sip], settings: { panel: ['d1'], quick: 'd1' }, migrated: true };
+    localStorage.setItem('c25k.water.v1', JSON.stringify(water));
+    const day = new Date().toLocaleDateString('en-CA');
+    localStorage.setItem('c25k.week.v1', JSON.stringify({ topics: { [day]: bad } }));
+  }, NASTY);
+  await page.reload();
+  const routine = (await lift(page)).routines[0].id;
+  const pages = [
+    '#/', '#/run/history', '#/run/plans', '#/run/settings', '#/run/certificate', '#/done',
+    '#/lift', '#/lift/library', '#/lift/routines', `#/lift/routine/${routine}`, '#/lift/history', '#/lift/body',
+    '#/lift/stats', '#/lift/progress', '#/lift/settings', '#/lift/report', '#/lift/data',
+    '#/lift/exercise/mine', '#/lift/exercise/mine/guide', '#/lift/exercise/squat/guide',
+    '#/week', '#/week/plan', '#/water', '#/water/stats', '#/water/settings', '#/health', '#/lift/session/',
+  ];
+  const leaks = [];
+  const look = async (where) => {
+    await page.waitForTimeout(150);
+    const leak = await page.evaluate(() => {
+      const hit = window.__ran || document.querySelector('img[src="x"]');
+      window.__ran = undefined;
+      document.querySelectorAll('img[src="x"]').forEach((e) => e.remove());
+      return !!hit;
+    });
+    if (leak) leaks.push(where);
+  };
+  // sheets: the thing to tap on the page that opens one
+  const sheets = {
+    '#/run/history': '[data-run]', '#/lift/history': 'tr[data-session]', '#/lift/routines': null,
+    [`#/lift/routine/${routine}`]: '[data-edit], #shareRoutine', '#/water': '[data-sip]', '#/water/settings': '[data-edit]',
+    '#/lift/exercise/mine': null, '#/lift/session/': '#gym, [data-swap], [data-note], [data-how]',
+  };
+  for (const hash of pages) {
+    await go(page, hash);
+    await look(hash);
+    for (const sel of sheets[hash]?.split(', ') ?? []) {
+      if (!(await page.$(sel))) {
+        leaks.push(`${hash} has no ${sel}`);
+        continue;
+      }
+      await page.evaluate((s) => document.querySelector(s).click(), sel);
+      await page.waitForTimeout(300);
+      await look(`${hash} ${sel}`);
+      await page.evaluate(() => document.querySelectorAll('.sheet-host').forEach((e) => e.remove()));
+    }
+  }
+  await page.evaluate(() => document.querySelector('#finish').click());
+  await look('the logged session');
+  t('no page runs typed text', leaks, []);
+});
+
+await browser.close();
+server.close();
+rmSync(dir, { recursive: true });
+console.log(bad ? `${bad} FAILED` : 'browser: all green');
+process.exit(bad ? 1 : 0);

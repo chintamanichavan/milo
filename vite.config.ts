@@ -5,7 +5,8 @@ export default defineConfig({
   define: { __BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ')) },
   plugins: [
     VitePWA({
-      registerType: 'autoUpdate',
+      // prompt, not autoUpdate: main.ts decides when it is safe to reload
+      registerType: 'prompt',
       includeAssets: ['apple-touch-icon-v7.png'],
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,ico,webp}'],

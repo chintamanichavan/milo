@@ -1,3 +1,4 @@
+import { esc } from '../../ui/dom';
 import { barChart, hStack, lineChart, seq, wideW } from '../charts';
 import { addDays, strainOf, timeInZones, workoutLoad, ZONE_FLOORS } from '../scores';
 import type { Workout } from '../types';
@@ -187,7 +188,7 @@ export const workoutDetailView: View = (root, ctx, id) => {
       ${zoneBar ? `<div class="panel"><p class="tag">Time in zones<span>top ${max} bpm</span></p>${zoneBar}</div>` : ''}
       ${splitChart ? `<div class="panel"><p class="tag">Splits<span>${splits.length}</span></p>${splitChart}</div>` : ''}
     </div>
-    ${w.source ? `<p class="line sub">Recorded by ${w.source}.</p>` : ''}`,
+    ${w.source ? `<p class="line sub">Recorded by ${esc(w.source)}.</p>` : ''}`,
     'hl-page',
   );
 };

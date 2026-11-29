@@ -1,3 +1,4 @@
+import { esc } from '../../ui/dom';
 import { miloMark } from '../../badge';
 import { closeSheet, sheet } from '../../ui/sheet';
 import { toast } from '../../ui/toast';
@@ -90,7 +91,7 @@ function musclesLine(ex: Exercise): string {
   const m = [...musclesOf(ex)];
   const main = m.filter(([, w]) => w === 1).map(([n]) => n);
   const help = m.filter(([, w]) => w < 1).map(([n]) => n);
-  return `<b>${main.map(cap).join(', ')}</b>${help.length ? `<span> · helped by ${help.join(', ')}</span>` : ''}`;
+  return `<b>${esc(main.map(cap).join(', '))}</b>${help.length ? `<span> · helped by ${esc(help.join(', '))}</span>` : ''}`;
 }
 
 /** which drawn mistake belongs to which line of the guide */
@@ -116,7 +117,7 @@ function figureBlock(ex: Exercise, fig: Figure): string {
       ${one ? '' : `<figure>${pic('end', `${ex.name}: ${label(fig.loop.length - 1)}`)}<figcaption>finish · ${label(fig.loop.length - 1)}</figcaption></figure>`}
     </div>`;
   }
-  return `<div class="guide-fig" tabindex="0" role="button" aria-label="${ex.name}, moving. Tap to pause, drag to scrub."></div>
+  return `<div class="guide-fig" tabindex="0" role="button" aria-label="${esc(ex.name)}, moving. Tap to pause, drag to scrub."></div>
     <p class="guide-hint">Tap to pause · drag to scrub</p>`;
 }
 
@@ -129,15 +130,15 @@ function guideBody(ex: Exercise, g: Guide | undefined, where: 'page' | 'sheet'):
   const altCards = alts
     .map((a) =>
       where === 'page'
-        ? `<a class="card tap alt-card" href="#/lift/exercise/${a.id}/guide"><span class="mini-fig" data-fig="${a.id}"></span><b>${a.name}</b><span class="tag">${GEAR_NAMES[a.gear]}</span></a>`
-        : `<button class="card tap alt-card" data-guide-alt="${a.id}"><span class="mini-fig" data-fig="${a.id}"></span><b>${a.name}</b><span class="tag">${GEAR_NAMES[a.gear]}</span></button>`,
+        ? `<a class="card tap alt-card" href="#/lift/exercise/${a.id}/guide"><span class="mini-fig" data-fig="${a.id}"></span><b>${esc(a.name)}</b><span class="tag">${GEAR_NAMES[a.gear]}</span></a>`
+        : `<button class="card tap alt-card" data-guide-alt="${a.id}"><span class="mini-fig" data-fig="${a.id}"></span><b>${esc(a.name)}</b><span class="tag">${GEAR_NAMES[a.gear]}</span></button>`,
     )
     .join('');
   const section = (title: string, body: string, cls = ''): string =>
     `<div class="guide-sec${cls ? ` ${cls}` : ''}"><p class="tag">${title}</p>${body}</div>`;
   if (!g)
     return `${figureBlock(ex, fig)}
-      <p class="guide-purpose">${ex.how}</p>
+      <p class="guide-purpose">${esc(ex.how)}</p>
       ${section('Muscles', `<p class="line">${musclesLine(ex)}</p>`)}
       <p class="line sub">This is your own exercise, so the picture shows the closest one in the book.</p>`;
   return `${figureBlock(ex, fig)}
@@ -169,7 +170,7 @@ function guideBody(ex: Exercise, g: Guide | undefined, where: 'page' | 'sheet'):
        <dt>Stability ${r.stability}/5</dt><dd>${STABLE_WORDS[r.stability]}</dd>
        <dt>Stimulus for fatigue ${r.sfr}/5</dt><dd>${SFR_WORDS[r.sfr]}</dd></dl>`,
     )}
-    ${alts.length ? section(`Alternatives at ${activeGym(state).name}`, `<div class="cards alt-cards">${altCards}</div>`) : ''}
+    ${alts.length ? section(`Alternatives at ${esc(activeGym(state).name)}`, `<div class="cards alt-cards">${altCards}</div>`) : ''}
     <div class="chips guide-actions">
       <button class="chip tap" data-guide-share="${ex.id}">share as image</button>
       <a class="chip tap" href="#/lift/print">print the library</a>
@@ -197,7 +198,7 @@ export function liftGuideView(root: HTMLElement, id: string): () => void {
       ${liftSubNav('library')}
       <div class="hero">
         <p class="tag section"><a class="tap" href="#/lift/library">← Exercises</a> · <a class="tap" href="#/lift/exercise/${id}">history</a></p>
-        <h1>${ex.name}</h1>
+        <h1>${esc(ex.name)}</h1>
         <p class="line sub">${musclesLine(ex)} · ${GEAR_NAMES[ex.gear]}</p>
       </div>
       <div class="guide">${guideBody(ex, guideFor(id), 'page')}</div>
@@ -419,7 +420,7 @@ export function liftPrintView(root: HTMLElement): () => void {
           ...(fig.loop.length > 1 ? [`<figure>${still(fig, 'end', '', 1.25, loopLabels.at(-1))}<figcaption>${loopLabels.at(-1)}</figcaption></figure>`] : []),
         ];
     return `<article class="print-card">
-      <h3>${ex.name}</h3>
+      <h3>${esc(ex.name)}</h3>
       <p class="line sub">${musclesLine(ex)} · ${GEAR_NAMES[ex.gear]}</p>
       <div class="print-figs n${figs.length}">${figs.join('')}</div>
       ${figsOnly || !g ? '' : `${list(g.steps, 'ol')}<p class="line sub">${g.cues.map((c) => `“${c}”`).join(' · ')}</p>`}

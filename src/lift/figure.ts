@@ -1,3 +1,4 @@
+import { esc } from '../ui/dom';
 /**
  * One jointed figure for every exercise. A pose is a handful of directions
  * (degrees: 0 points down, 90 forward, 180 up) plus where the hips are; the
@@ -872,7 +873,7 @@ function at(fig: Figure, phase: number): { s: Solved; level: number } {
 }
 
 function svgOf(fig: Figure, list: Item[], cls: string, aspect: number, label: string): string {
-  return `<svg class="fig${cls ? ` ${cls}` : ''}" viewBox="${viewBox(fig, aspect)}" role="img" aria-label="${label}">${list
+  return `<svg class="fig${cls ? ` ${cls}` : ''}" viewBox="${viewBox(fig, aspect)}" role="img" aria-label="${esc(label)}">${list
     .map((it) => `<path class="${it.c}" d="${it.d}"${it.o !== undefined ? ` style="opacity:${f1(it.o * 0.8)}"` : ''}/>`)
     .join('')}</svg>`;
 }

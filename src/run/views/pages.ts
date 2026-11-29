@@ -1,3 +1,4 @@
+import { esc } from '../../ui/dom';
 import { miloMark } from '../../badge';
 import { exportFile, importFile } from '../store';
 import { sheet } from '../../ui/sheet';
@@ -7,6 +8,7 @@ import { BAR_SLOTS, ICONS, LINKS, setTabOrder, tabOrder, type Tab } from '../../
 import { PERSONAS, personaById } from '../coach';
 import { distanceLabel, paceLabel, routeSvg } from '../gps';
 import { buildIcs, downloadIcs, nextRunDay } from '../ics';
+import { clearLive } from '../live';
 import { PROGRAMMES, programmeById } from '../plans';
 import { ACCENTS, applyTheme } from '../theme';
 import {
@@ -45,7 +47,7 @@ export function runHistoryView(root: HTMLElement): () => void {
     .map(
       ({ r, i }) => `<tr data-run="${i}">
         <td>${new Date(r.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</td>
-        <td>${programmeById(r.prog ?? 'c25k').id === 'c25k' ? `W${r.week} R${r.run}` : `${r.prog} W${r.week}`}</td>
+        <td>${programmeById(r.prog ?? 'c25k').id === 'c25k' ? `W${r.week} R${r.run}` : `${esc(r.prog ?? '')} W${r.week}`}</td>
         <td class="mono">${clock(r.durationSec)}${
           r.distanceKm ? ` · ${distanceLabel(r.distanceKm, units)}` : ''
         }</td>
@@ -90,7 +92,7 @@ export function runHistoryView(root: HTMLElement): () => void {
              .join('')}
          </select></label>
        <label class="field"><span class="tag">Note</span>
-         <input class="dest" id="hNote" value="${r.note ?? ''}"></label>
+         <input class="dest" id="hNote" value="${esc(r.note ?? '')}"></label>
        <div class="row-actions">
          <button class="big tap" data-done="1" id="hSave">SAVE</button>
          <button class="link tap" data-done="1" id="hDelete">Delete this run</button>
@@ -233,7 +235,7 @@ export function certificateView(root: HTMLElement): () => void {
       <text x="300" y="96" text-anchor="middle" fill="#7d888f" font-family="ui-monospace,monospace"
         font-size="16" letter-spacing="6">MILO · COUCH TO 5K</text>
       <text x="300" y="190" text-anchor="middle" fill="#e9eef1" font-family="system-ui,sans-serif"
-        font-size="40" font-weight="600">${who || 'This runner'}</text>
+        font-size="40" font-weight="600">${esc(who || 'This runner')}</text>
       <text x="300" y="240" text-anchor="middle" fill="#e9eef1" font-family="system-ui,sans-serif"
         font-size="20">ran for thirty minutes without stopping</text>
       <text x="300" y="286" text-anchor="middle" fill="#7d888f" font-family="ui-monospace,monospace"
@@ -248,7 +250,7 @@ export function certificateView(root: HTMLElement): () => void {
       <h1>Thirty minutes<span><i> · </i>no walking</span></h1>
       <div class="certificate" id="cert">${svg(name)}</div>
       <label class="field"><span class="tag">Name on the certificate</span>
-        <input class="dest" id="certName" value="${name}" placeholder="your name"></label>
+        <input class="dest" id="certName" value="${esc(name)}" placeholder="your name"></label>
       <div class="row-actions">
         <button class="big tap" data-done="1" id="share">SHARE IT</button>
         <a class="link tap" href="#/run/plans">What comes next →</a>
@@ -330,7 +332,7 @@ export function runSettingsView(root: HTMLElement): () => void {
           ${voices
             .map(
               (v) =>
-                `<option value="${v.voiceURI}"${s.voices[s.coach] === v.voiceURI ? ' selected' : ''}>${v.name}</option>`,
+                `<option value="${esc(v.voiceURI)}"${s.voices[s.coach] === v.voiceURI ? ' selected' : ''}>${esc(v.name)}</option>`,
             )
             .join('')}
         </select></label>
@@ -514,6 +516,7 @@ export function runSettingsView(root: HTMLElement): () => void {
       next.completedRuns = [];
       next.flags = {};
       save(next);
+      clearLive();
       location.hash = '#/';
       toast('Programme reset');
     });

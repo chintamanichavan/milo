@@ -1,3 +1,4 @@
+import { esc } from '../../ui/dom';
 import { miloMark } from '../../badge';
 import { lineChart } from '../../ui/chart';
 import { sheet } from '../../ui/sheet';
@@ -93,11 +94,11 @@ export function liftExerciseView(root: HTMLElement, id: string): () => void {
             ? `<div class="hero-photo ex-hero" data-photo="${state.settings.images[id]}"></div>`
             : ''
         }
-        <h1>${ex.name}</h1>
-        <p class="line sub">${ex.muscle}${ex.also ? ` · also ${ex.also}` : ''} · ${GEAR_NAMES[ex.gear] ?? ex.gear} · ${
+        <h1>${esc(ex.name)}</h1>
+        <p class="line sub">${esc(ex.muscle)}${ex.also ? ` · also ${esc(ex.also)}` : ''} · ${GEAR_NAMES[ex.gear] ?? ex.gear} · ${
           ex.inc ? `${fromLb(ex.inc, units)} ${units} steps` : 'bodyweight'
         } · ${restFor(state, id)}s rest</p>
-        <p class="line">${ex.how}</p>
+        <p class="line">${esc(ex.how)}</p>
         <p class="line sub">${ratingHtml(ex)}</p>
         <p class="line why">${tip.why}</p>
         ${tip.weightLb ? `<p class="line sub">Next time: <b>${showWeight(tip.weightLb, units)}</b></p>` : ''}
@@ -162,7 +163,7 @@ export function liftExerciseView(root: HTMLElement, id: string): () => void {
       `Instead of ${ex.name}`,
       `<div class="cards swap-cards">${alternatives(ex, 10, activeGym(loadLift()).equipment)
         .map(
-          (a) => `<a class="card tap" href="#/lift/exercise/${a.id}"><span class="mini-fig" data-fig="${a.id}"></span><b>${a.name}</b>
+          (a) => `<a class="card tap" href="#/lift/exercise/${a.id}"><span class="mini-fig" data-fig="${a.id}"></span><b>${esc(a.name)}</b>
             <span class="tag">${a.muscle} · ${GEAR_NAMES[a.gear]}</span>${ratingHtml(a)}</a>`,
         )
         .join('')}</div>`,

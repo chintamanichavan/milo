@@ -1,7 +1,9 @@
 import { unlockAudio } from '../../audio';
 import { miloMark, watchGlyph } from '../../badge';
+import { esc } from '../../ui/dom';
 import { toast } from '../../ui/toast';
 import { nextRunDay } from '../ics';
+import { clearLive, liveHref, loadLive } from '../live';
 import { planOf, programmeById } from '../plans';
 import {
   claimCelebrate,
@@ -35,6 +37,7 @@ export function todayView(root: HTMLElement): () => void {
   const week = up?.week ?? prog.weeks;
   const run = up?.run ?? prog.runsPerWeek;
   const plan = planOf(prog.id, week, run);
+  const live = loadLive();
   const celebrate = claimCelebrate();
   const tip = prog.id === 'c25k' ? WEEK_TIPS[week] : undefined;
   const done = runsIn(state, prog.id).length;
@@ -65,6 +68,13 @@ export function todayView(root: HTMLElement): () => void {
       </header>
       ${runSubNav('')}
       <div class="hero">
+        ${
+          live
+            ? `<p class="line">Week ${live.week}, run ${live.run} is not finished.</p>
+               <a class="big tap" id="resume" href="${esc(liveHref(live))}">RESUME</a>
+               <p class="line sub mid"><button class="link tap" id="dropLive">Discard that run</button></p>`
+            : ''
+        }
         <p class="tag section">${prog.name} · ${
           prog.id === 'c25k' ? `${doneCount(state)} of ${TOTAL_RUNS} runs` : `${done} runs in`
         }</p>
@@ -74,7 +84,7 @@ export function todayView(root: HTMLElement): () => void {
                <p class="line">${plan.label}.</p>
                <p class="line sub">${totalLine(plan)}</p>
                ${watchHint(plan.watch)}
-               <a class="big tap" id="start" href="#/run/${prog.id}/${week}/${run}">START</a>
+               ${live ? '' : `<a class="big tap" id="start" href="#/run/${prog.id}/${week}/${run}">START</a>`}
                <p class="line sub mid">${
                  state.completedRuns.length === 0
                    ? `First run: ${nextDay.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}`
@@ -86,7 +96,7 @@ export function todayView(root: HTMLElement): () => void {
                    ? 'You run 5k now. Go again whenever you like.'
                    : 'Plan complete. Pick another, or run it again.'
                }</p>
-               <a class="big tap" id="start" href="#/run/${prog.id}/${prog.weeks}/${prog.runsPerWeek}">RUN IT AGAIN</a>
+               ${live ? '' : `<a class="big tap" id="start" href="#/run/${prog.id}/${prog.weeks}/${prog.runsPerWeek}">RUN IT AGAIN</a>`}
                <p class="line sub mid"><a class="tap" href="#/run/plans">See the 5K+ plans</a></p>`
         }
         ${
@@ -95,7 +105,7 @@ export function todayView(root: HTMLElement): () => void {
             : ''
         }
         ${
-          repeatWeek
+          repeatWeek && !live
             ? `<p class="line sub">Week ${repeatWeek} felt hard? A week done twice still counts.</p>
                <a class="link tap" href="#/run/${prog.id}/${repeatWeek}/1">Repeat week ${repeatWeek}</a>`
             : ''
@@ -115,7 +125,12 @@ export function todayView(root: HTMLElement): () => void {
       <div class="grid">${grid}</div>
     </section>`;
 
-  root.querySelector<HTMLElement>('#start')!.addEventListener('click', () => {
+  root.querySelector('#resume')?.addEventListener('click', unlockAudio);
+  root.querySelector('#dropLive')?.addEventListener('click', () => {
+    clearLive();
+    todayView(root);
+  });
+  root.querySelector<HTMLElement>('#start')?.addEventListener('click', () => {
     unlockAudio();
     if (state.settings.gps && !state.settings.treadmill)
       navigator.geolocation?.getCurrentPosition(

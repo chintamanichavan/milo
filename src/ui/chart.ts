@@ -1,3 +1,4 @@
+import { esc } from './dom';
 export interface Point {
   x: number;
   y: number;
@@ -34,7 +35,7 @@ export function barList(
   const top = Math.max(...rows.map((r) => r.value)) || 1;
   return `<div class="barlist">${rows
     .map(
-      (r) => `<div class="barrow"><span>${r.label}</span>
+      (r) => `<div class="barrow"><span>${esc(r.label)}</span>
         <i><b style="width:${(r.value / top) * 100}%"></b></i>
         <span class="mono">${round(r.value)}${unit}${r.note ? ` ${r.note}` : ''}</span></div>`,
     )

@@ -1,3 +1,4 @@
+import { esc } from '../../ui/dom';
 import { miloMark } from '../../badge';
 import { barList } from '../../ui/chart';
 import { liftSubNav } from './pages';
@@ -34,11 +35,11 @@ function historyBlock(state: LiftState): string {
           const ex = exerciseById(state, e.exerciseId);
           const done = e.sets.filter((x) => x.done);
           const reps = done.map((x) => x.reps).join(', ');
-          return `<tr><td><a href="#/lift/exercise/${ex.id}">${ex.name}</a></td>
+          return `<tr><td><a href="#/lift/exercise/${ex.id}">${esc(ex.name)}</a></td>
             <td>${done[0]?.weightLb || ''} × ${reps}</td></tr>`;
         })
         .join('');
-      return `<details class="day"><summary><span>${day(s.date)} · ${routineById(state, s.routineId).name}</span>
+      return `<details class="day"><summary><span>${day(s.date)} · ${esc(routineById(state, s.routineId).name)}</span>
         <span class="sub">${setsDone(s)} sets · ${lb(volumeOf(s))}</span></summary>
         <table>${lines}</table></details>`;
     })
@@ -61,7 +62,7 @@ function nudges(state: LiftState): string {
       thin.length
         ? `<p class="line sub">Light on ${thin
             .slice(0, 3)
-            .map(([m]) => m)
+            .map(([m]) => esc(m))
             .join(', ')} — one more set each would do it.</p>`
         : ''
     }
@@ -87,10 +88,10 @@ export function liftTodayView(root: HTMLElement): () => void {
         <p class="tag section">Lift · ${sessionsThisWeek(state)} this week${
           weekStreak(state) > 1 ? ` · ${weekStreak(state)}-week streak` : ''
         }${state.settings.deloadNext ? ' · deload next' : ''}</p>
-        <h1>${routine.name}<span><i> · </i>${
+        <h1>${esc(routine.name)}<span><i> · </i>${
           active ? 'in progress' : last ? `last ${daysAgo(last.date)}` : 'not yet done'
         }</span></h1>
-        <p class="line">${names.join(' · ')}</p>
+        <p class="line">${esc(names.join(' · '))}</p>
         <p class="line sub">${routine.items.length} exercises · ${sets} sets · ${REST_DEFAULT}s rest</p>
         <a class="big tap" id="start" href="#/lift/session/${routine.id}">${
           active ? 'CONTINUE' : 'START'
@@ -98,7 +99,7 @@ export function liftTodayView(root: HTMLElement): () => void {
         ${
           others.length
             ? `<p class="line sub mid">or ${others
-                .map((r) => `<a class="tap" href="#/lift/session/${r.id}">${r.name}</a>`)
+                .map((r) => `<a class="tap" href="#/lift/session/${r.id}">${esc(r.name)}</a>`)
                 .join(' · ')}</p>`
             : ''
         }

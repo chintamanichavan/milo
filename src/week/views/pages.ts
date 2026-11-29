@@ -1,12 +1,10 @@
 import { miloMark } from '../../badge';
 import { now } from '../../clock';
+import { esc } from '../../ui/dom';
 import { dayKey } from '../../ui/time';
 import { toast } from '../../ui/toast';
 import { COOK, DAYS, KINDS, MAX, SYSTEMS, cleanTask, due, mondayOf, weekDates, weekday, type System } from '../model';
 import { canTick, isTicked, loadWeek, logged, planFor, saveWeek, setPlan, toggle, weekScore } from '../store';
-
-const esc = (s: string): string =>
-  s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 function subNav(active: string): string {
   const link = (id: string, label: string): string =>

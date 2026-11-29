@@ -1,3 +1,4 @@
+import { esc } from '../../ui/dom';
 import { miloMark } from '../../badge';
 import { barList } from '../../ui/chart';
 import { closeSheet, sheet } from '../../ui/sheet';
@@ -83,7 +84,7 @@ export async function copySession(state: LiftState, session: Session): Promise<v
     await navigator.clipboard.writeText(text);
     toast('Copied — paste it anywhere');
   } catch {
-    const host = sheet('Copy this', `<textarea class="dest area" rows="14" id="copyText">${text}</textarea>`);
+    const host = sheet('Copy this', `<textarea class="dest area" rows="14" id="copyText">${esc(text)}</textarea>`);
     const area = host.querySelector<HTMLTextAreaElement>('#copyText')!;
     area.select();
   }
@@ -269,7 +270,7 @@ export function liftReportView(root: HTMLElement): () => void {
       prs.length
         ? `<ul class="changes prs">${prs
             .map(
-              (p) => `<li>${exerciseById(state, p.exerciseId).name} · ${p.kind === 'oneRm' ? 'est 1RM' : p.kind === 'weight' ? 'heaviest set' : 'best volume'} ${showWeight(p.value, units)} <span class="muted">${new Date(p.date).getDate()} ${monthName(ym).split(' ')[0].slice(0, 3)}</span></li>`,
+              (p) => `<li>${esc(exerciseById(state, p.exerciseId).name)} · ${p.kind === 'oneRm' ? 'est 1RM' : p.kind === 'weight' ? 'heaviest set' : 'best volume'} ${showWeight(p.value, units)} <span class="muted">${new Date(p.date).getDate()} ${monthName(ym).split(' ')[0].slice(0, 3)}</span></li>`,
             )
             .join('')}</ul>`
         : '<p class="line sub">None this month — the heavy days are coming.</p>'
@@ -514,12 +515,12 @@ export function liftDataView(root: HTMLElement): () => void {
           const best = bestMatches(name, pool);
           const pick = best[0].score >= 0.34 ? best[0].exercise.id : '__new';
           const count = sets.filter((s) => s.exercise === name).length;
-          return `<label class="map-row"><span>${name}<small>${count} sets</small></span>
-            <select class="dest" data-map="${name.replace(/"/g, '&quot;')}">
+          return `<label class="map-row"><span>${esc(name)}<small>${count} sets</small></span>
+            <select class="dest" data-map="${esc(name)}">
               <option value="__new"${pick === '__new' ? ' selected' : ''}>keep as a new exercise</option>
-              ${best.map((b) => `<option value="${b.exercise.id}"${b.exercise.id === pick ? ' selected' : ''}>${b.exercise.name}</option>`).join('')}
+              ${best.map((b) => `<option value="${b.exercise.id}"${b.exercise.id === pick ? ' selected' : ''}>${esc(b.exercise.name)}</option>`).join('')}
               <option disabled>──────</option>
-              ${pool.map((e) => `<option value="${e.id}">${e.name}</option>`).join('')}
+              ${pool.map((e) => `<option value="${e.id}">${esc(e.name)}</option>`).join('')}
             </select></label>`;
         })
         .join('')}</div>
@@ -641,11 +642,34 @@ export function shareRoutine(state: LiftState, routine: Routine): void {
   });
 }
 
+/** A link can say anything: keep only the fields a routine has, each as the type it should be. */
+function cleanShared(data: Shared): Shared {
+  const count = (v: unknown, fallback: number): number => {
+    const n = Math.round(Number(v));
+    return n > 0 ? n : fallback;
+  };
+  return {
+    v: 1,
+    name: String(data.name ?? 'Routine'),
+    items: data.items.map((i) => ({
+      exerciseId: String(i.exerciseId),
+      name: String(i.name ?? i.exerciseId),
+      sets: count(i.sets, 3),
+      low: count(i.low, 8),
+      high: count(i.high, 12),
+      ...(i.group === undefined ? {} : { group: count(i.group, 1) }),
+      ...(i.restSec === undefined ? {} : { restSec: count(i.restSec, 90) }),
+      ...(Number(i.rpe) > 0 ? { rpe: Number(i.rpe) } : {}),
+      ...(i.note ? { note: String(i.note) } : {}),
+    })),
+  };
+}
+
 /** read a shared routine from a link's code or a file's text */
 export function readShared(text: string): Shared | null {
   try {
     const data = JSON.parse(text) as Shared;
-    return data && data.v === 1 && Array.isArray(data.items) ? data : null;
+    return data && data.v === 1 && Array.isArray(data.items) ? cleanShared(data) : null;
   } catch {
     try {
       return readShared(fromBase64Url(text));
@@ -670,13 +694,13 @@ export function liftImportView(root: HTMLElement): () => void {
     'routines',
     `<div class="hero">
       <p class="tag section">A routine for you</p>
-      <h1>${shared.name}</h1>
+      <h1>${esc(shared.name)}</h1>
       <p class="line sub">${shared.items.length} exercises</p>
     </div>
     <div class="panel">${shared.items
       .map((i) => {
         const ex = resolve(i);
-        return `<p class="line"><b>${ex?.name ?? i.name}</b> <span class="muted">${i.sets} × ${i.low}–${i.high}${i.rpe ? ` @${i.rpe}` : ''}${
+        return `<p class="line"><b>${esc(ex?.name ?? i.name)}</b> <span class="muted">${i.sets} × ${i.low}–${i.high}${i.rpe ? ` @${i.rpe}` : ''}${
           ex ? '' : ' · new to you'
         }</span></p>`;
       })
@@ -717,7 +741,7 @@ export function gymSwitcher(onSwitch: () => void): void {
     `<div class="cards">${state.settings.gyms
       .map(
         (g) => `<button class="card tap${g.id === current.id ? ' on' : ''}" data-gym="${g.id}">
-          <b>${g.name}</b><span class="tag">${g.equipment.length} kinds of kit · ${showWeight(g.barLb, state.settings.units)} bar</span></button>`,
+          <b>${esc(g.name)}</b><span class="tag">${g.equipment.length} kinds of kit · ${showWeight(g.barLb, state.settings.units)} bar</span></button>`,
       )
       .join('')}</div>
      <a class="link tap" href="#/lift/settings" data-done="1">Edit gyms</a>`,
@@ -741,9 +765,9 @@ export function gymsPanel(state: LiftState): string {
   return `<div class="panel gyms">
     <p class="tag">Gyms<span>${state.settings.gyms.length}</span></p>
     <div class="chips" id="gymPick">${state.settings.gyms
-      .map((g) => `<button class="chip tap${g.id === gym.id ? ' on' : ''}" data-gym="${g.id}">${g.name}</button>`)
+      .map((g) => `<button class="chip tap${g.id === gym.id ? ' on' : ''}" data-gym="${g.id}">${esc(g.name)}</button>`)
       .join('')}<button class="chip tap" id="gymAdd">+ gym</button></div>
-    <label class="field row"><span>Name</span><input class="dest" id="gymName" value="${gym.name}"></label>
+    <label class="field row"><span>Name</span><input class="dest" id="gymName" value="${esc(gym.name)}"></label>
     <p class="tag">What it has</p>
     <div class="chips" id="gymKit">${ALL_GEAR.filter((g) => g !== 'bodyweight')
       .map((g) => `<button class="chip tap${gym.equipment.includes(g) ? ' on' : ''}" data-kit="${g}">${GEAR_NAMES[g]}</button>`)

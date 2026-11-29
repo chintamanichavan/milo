@@ -1,3 +1,4 @@
+import { esc } from '../../ui/dom';
 import { closeSheet, sheet } from '../../ui/sheet';
 import { toast } from '../../ui/toast';
 import { numbers, seq, wideW } from '../charts';
@@ -57,7 +58,7 @@ function progressHtml(job: Job | null): string {
           .join('')
       : '';
     return `<div class="hl-prog" role="status" aria-live="polite">
-      <p class="tag">${p?.phase === 'sorting' ? 'Sorting into workouts' : 'Reading'}<span>${job.file.name}</span></p>
+      <p class="tag">${p?.phase === 'sorting' ? 'Sorting into workouts' : 'Reading'}<span>${esc(job.file.name)}</span></p>
       <div class="hl-meter"><i style="width:${(frac * 100).toFixed(1)}%"></i></div>
       <p class="line mono hl-prog-nums">${p ? `${mb(p.read)} of ${mb(p.total)} MB read · ${mb(p.xml)} MB of XML · ${int(p.records)} records` : 'Starting…'}</p>
       <div class="hl-counts">${counts}</div>
@@ -76,7 +77,7 @@ function progressHtml(job: Job | null): string {
     </div>`;
   }
   if (job.state === 'error')
-    return `<div class="hl-prog" role="status"><p class="tag">That did not work</p><p class="line sub">${job.error ?? ''}</p>
+    return `<div class="hl-prog" role="status"><p class="tag">That did not work</p><p class="line sub">${esc(job.error ?? '')}</p>
       <button class="chip tap" id="clearJob">Try another file</button></div>`;
   return `<div class="hl-prog" role="status"><p class="tag">Stopped</p><p class="line sub">Nothing was saved.</p>
     <button class="chip tap" id="clearJob">OK</button></div>`;
@@ -165,7 +166,7 @@ export const dataView: View = (root, ctx, _arg, again) => {
             ? `<div class="hl-rows">${meta.history
                 .map(
                   (l) => `<div class="hl-row"><span>${new Date(l.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                    <small class="sub">${l.file} · ${l.mb} MB · ${(l.ms / 1000).toFixed(1)} s</small></span>
+                    <small class="sub">${esc(l.file)} · ${l.mb} MB · ${(l.ms / 1000).toFixed(1)} s</small></span>
                     <span class="mono">${int(l.days)} d · ${int(l.workouts)} w${l.added ? ` · +${int(l.added)}` : ''}</span></div>`,
                 )
                 .join('')}</div>`

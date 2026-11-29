@@ -1,3 +1,4 @@
+import { esc } from '../../ui/dom';
 import { beep, say, unlockAudio } from '../../audio';
 import { now, whenAdvanced } from '../../clock';
 import { sheet } from '../../ui/sheet';
@@ -86,6 +87,8 @@ export function liftSessionView(root: HTMLElement, routineId: string): () => voi
   const save = (): void => {
     if (finished) return;
     active.durationSec = (now() - active.startedAt) / 1000;
+    // the session owns `active` and nothing else, so take the rest as it is now
+    state = loadLift();
     state.active = active;
     saveLift(state);
   };
@@ -97,10 +100,10 @@ export function liftSessionView(root: HTMLElement, routineId: string): () => voi
   root.innerHTML = `
     <section class="lift">
       <header class="run-head">
-        <span class="tag"><a class="tap" href="#/lift">${routine.name}</a>${
+        <span class="tag"><a class="tap" href="#/lift">${esc(routine.name)}</a>${
           state.settings.deloadNext ? ' · deload' : ''
         }</span>
-        <button class="link tap gym-chip" id="gym">${activeGym(state).name}</button>
+        <button class="link tap gym-chip" id="gym">${esc(activeGym(state).name)}</button>
         <span class="tag mono" id="clock">0:00</span>
         <button class="link tap" id="finish">Finish</button>
       </header>
@@ -126,9 +129,9 @@ export function liftSessionView(root: HTMLElement, routineId: string): () => voi
         const superset = cfg?.group ? `<span class="tag ss">superset ${cfg.group}</span>` : '';
         if (i !== active.open)
           return `<div class="ex-closed"><button class="ex tap${cfg?.group ? ' grouped' : ''}" data-open="${i}">
-            <span class="ex-name">${ex.name}</span>
+            <span class="ex-name">${esc(ex.name)}</span>
             <span class="tag">${superset}${done} / ${entry.sets.length}</span></button>
-            <button class="ex-how tap" data-how="${ex.id}" aria-label="How to do ${ex.name}">how</button></div>`;
+            <button class="ex-how tap" data-how="${ex.id}" aria-label="How to do ${esc(ex.name)}">how</button></div>`;
         const past = pastSets(state, entry.exerciseId);
         const tip = suggest(past, cfg, ex.inc, { rpe: cfg?.rpe, deload: state.settings.deloadNext });
         const rows = entry.sets
@@ -151,7 +154,7 @@ export function liftSessionView(root: HTMLElement, routineId: string): () => voi
           .join('');
         return `<div class="ex open">
           <div class="ex-head">
-            <a class="ex-name" href="#/lift/exercise/${ex.id}">${ex.name}</a>
+            <a class="ex-name" href="#/lift/exercise/${ex.id}">${esc(ex.name)}</a>
             <span class="tag">${superset}${cfg?.sets} × ${cfg?.low}–${cfg?.high}${
               cfg?.rpe ? ` @${cfg.rpe}` : ''
             }</span>
@@ -167,7 +170,7 @@ export function liftSessionView(root: HTMLElement, routineId: string): () => voi
             <button class="link tap" data-swap="1">Swap</button>
             <button class="link tap" data-note="1">Note</button>
           </div>
-          ${entry.note ? `<p class="line sub note-line">${entry.note}</p>` : ''}
+          ${entry.note ? `<p class="line sub note-line">${esc(entry.note)}</p>` : ''}
         </div>`;
       })
       .join('');
@@ -223,6 +226,7 @@ export function liftSessionView(root: HTMLElement, routineId: string): () => voi
 
   function finish(): void {
     finished = true;
+    state = loadLift();
     const session = {
       date: active.date,
       routineId: active.routineId,
@@ -255,14 +259,14 @@ export function liftSessionView(root: HTMLElement, routineId: string): () => voi
           0,
         );
         return tip.move === 'up' || tip.move === 'down'
-          ? `<li>${ex.name}: ${showWeight(from, units)} → ${showWeight(tip.weightLb ?? from, units)} next time</li>`
+          ? `<li>${esc(ex.name)}: ${showWeight(from, units)} → ${showWeight(tip.weightLb ?? from, units)} next time</li>`
           : '';
       })
       .join('');
 
     root.innerHTML = `
       <section class="done sealed">
-        <h1>${routine.name}<br>logged</h1>
+        <h1>${esc(routine.name)}<br>logged</h1>
         <div class="tally">
           <div><b>${setsDone(session)}</b><span>sets</span></div>
           <div><b>${showWeight(volumeOf(session), units)}</b><span>lifted</span></div>
@@ -273,7 +277,7 @@ export function liftSessionView(root: HTMLElement, routineId: string): () => voi
             ? `<ul class="changes prs">${prs
                 .map(
                   (p) =>
-                    `<li>${exerciseById(state, p.exerciseId).name} · ${
+                    `<li>${esc(exerciseById(state, p.exerciseId).name)} · ${
                       p.kind === 'oneRm' ? 'estimated 1RM' : p.kind === 'weight' ? 'heaviest set' : 'best set volume'
                     } ${p.kind === 'volume' ? showWeight(p.value, units) : showWeight(p.value, units)}</li>`,
                 )
@@ -363,11 +367,11 @@ export function liftSessionView(root: HTMLElement, routineId: string): () => voi
     if (el.closest('[data-swap]')) {
       const host = sheet(
         `Swap ${ex.name}`,
-        `<p class="line sub">What ${activeGym(state).name} has, same muscle first.</p>
+        `<p class="line sub">What ${esc(activeGym(state).name)} has, same muscle first.</p>
          <div class="cards swap-cards">${alternatives(ex, 8, activeGym(state).equipment)
           .map(
             (a) => `<button class="card tap" data-alt="${a.id}"><span class="mini-fig" data-fig="${a.id}"></span>
-              <b>${a.name}</b><span class="tag">${a.muscle} · ${GEAR_NAMES[a.gear]}</span>${ratingHtml(a)}</button>`,
+              <b>${esc(a.name)}</b><span class="tag">${a.muscle} · ${GEAR_NAMES[a.gear]}</span>${ratingHtml(a)}</button>`,
           )
           .join('')}</div>
          <label class="sw tap"><input type="checkbox" id="forever"><span>Keep it in the routine, not just today</span></label>`,
@@ -395,9 +399,9 @@ export function liftSessionView(root: HTMLElement, routineId: string): () => voi
       const host = sheet(
         `Note · ${ex.name}`,
         `<label class="field"><span class="tag">This exercise</span>
-           <input class="dest" id="exNote" value="${entry.note ?? ''}"></label>
+           <input class="dest" id="exNote" value="${esc(entry.note ?? '')}"></label>
          <label class="field"><span class="tag">The whole session</span>
-           <input class="dest" id="sessNote" value="${active.note ?? ''}"></label>
+           <input class="dest" id="sessNote" value="${esc(active.note ?? '')}"></label>
          <button class="big tap" data-done="1" id="noteSave">SAVE</button>`,
       );
       host.querySelector('#noteSave')!.addEventListener('click', () => {

@@ -1,16 +1,20 @@
-import { beep, metronome, say, stopMetronome, stopSpeech } from '../../audio';
+import { beep, metronome, say, stopMetronome, stopSpeech, unlockAudio } from '../../audio';
 import { now, whenAdvanced } from '../../clock';
-import { setStyle, setText } from '../../ui/dom';
+import { esc, setStyle, setText } from '../../ui/dom';
+import { sheet } from '../../ui/sheet';
 import { clock, shortDuration } from '../../ui/time';
 import { cueLine, personaById } from '../coach';
 import { distanceLabel, paceLabel, Tracker } from '../gps';
+import { clearLive, loadLive, resumedPause, saveLive } from '../live';
 import { planOf } from '../plans';
 import { claimHint, load, recordRun, type CompletedRun } from '../store';
+import { COOL_DOWN_MOVES } from '../tips';
 import type { Plan } from '../weeks';
 import { setResult } from './done';
 
 const COUNT_IN_MS = 3600;
 const HOLD_MS = 400;
+const SAVE_MS = 5000;
 
 interface Spot {
   index: number;
@@ -46,7 +50,7 @@ export function runView(
   const plan = planOf(programme, week, run);
   const segs = plan.segments;
   const lastRunIndex = segs.reduce((best, s, i) => (s.kind === 'run' ? i : best), 0);
-  const showHint = claimHint();
+  const firstRun = claimHint();
   const tracking = settings.gps && !settings.treadmill;
   const tracker = tracking ? new Tracker() : null;
 
@@ -64,7 +68,7 @@ export function runView(
       tabindex="0" role="button" aria-label="Hold anywhere to pause">
       <div class="wash"></div>
       <header class="run-head">
-        <span class="tag">${programme === 'c25k' ? `Week ${week} · Run ${run}` : `${programme} · W${week}R${run}`}</span>
+        <span class="tag">${programme === 'c25k' ? `Week ${week} · Run ${run}` : `${esc(programme)} · W${week}R${run}`}</span>
         <button class="link tap" id="end">End early</button>
       </header>
       <div class="stage-mid">
@@ -88,7 +92,7 @@ export function runView(
           <span id="elapsed">0:00</span>
           <span id="dist">${tracking ? 'finding you…' : `${clock(plan.totalSec)} total`}</span>
         </div>
-        <p class="hint" id="hint">${showHint ? 'hold anywhere to pause' : ''}</p>
+        <p class="hint" id="hint">${firstRun ? 'hold anywhere to pause' : ''}</p>
       </footer>
       <div class="countin" id="countin"><b id="digit">3</b></div>
       <p class="sr" aria-live="polite" id="live"></p>
@@ -110,17 +114,19 @@ export function runView(
   /** everything the coach said, with when, for the transcript after the run */
   const cues: [number, string][] = [];
 
-  const openedAt = now();
-  const startedAt = openedAt + COUNT_IN_MS;
-  let pausedAt: number | null = null;
-  let pausedFor = 0;
-  let counting = true;
+  const found = loadLive();
+  const live = found && found.programme === programme && found.week === week && found.run === run ? found : null;
+  const startedAt = live?.startedAt ?? now() + COUNT_IN_MS;
+  let pausedAt = live ? resumedPause(live, now()) : null;
+  let pausedFor = live?.pausedFor ?? 0;
+  let counting = !live;
   let digit = '';
   let cued = -1;
   let ticked = -1;
-  let halfwaySaid = false;
+  let halfwaySaid = live?.halfwaySaid ?? false;
   let finished = false;
   let lastPaint = 0;
+  let savedAt = 0;
 
   const elapsed = (): number => ((pausedAt ?? now()) - startedAt - pausedFor) / 1000;
 
@@ -133,6 +139,8 @@ export function runView(
     cues.push([Math.max(0, Math.round(elapsed())), line]);
   };
 
+  if (live) cues.push(...live.cues);
+  if (live?.track) tracker?.restore(live.track);
   if (tracker && !tracker.start(() => paintDistance())) distEl.textContent = 'no location';
 
   function paintDistance(): void {
@@ -161,6 +169,51 @@ export function runView(
       counting = false;
       stage.dataset.phase = 'run';
     }
+  }
+
+  /** put the segment on screen; what it sounds like is up to the caller */
+  function showSegment(index: number): void {
+    const seg = segs[index];
+    cued = index;
+    ticked = -1;
+    kindEl.textContent = seg.kind === 'run' ? 'RUN' : 'WALK';
+    stage.dataset.kind = seg.kind;
+    stage.dataset.effort = seg.effort ?? '';
+    tracker?.setKind(seg.kind, 0);
+    showHint();
+  }
+
+  function showHint(): void {
+    if (pausedAt !== null) hintEl.textContent = 'tap to resume';
+    else if (cued === segs.length - 1)
+      hintEl.innerHTML = '<button class="link tap" id="stretches">cool-down stretches</button>';
+    else hintEl.textContent = '';
+  }
+
+  // a sheet, not a page: leaving this view would stop the run
+  hintEl.addEventListener('click', (ev) => {
+    if (!(ev.target as HTMLElement).closest('#stretches')) return;
+    sheet(
+      'Cool-down stretches',
+      `<ul class="moves">${COOL_DOWN_MOVES.map((m) => `<li><b>${m.name}</b><span>${m.how}</span></li>`).join('')}</ul>`,
+    );
+  });
+
+  function keep(): void {
+    if (counting || finished) return;
+    savedAt = Date.now();
+    saveLive({
+      programme,
+      week,
+      run,
+      startedAt,
+      pausedAt,
+      pausedFor,
+      seenAt: now(),
+      halfwaySaid,
+      cues,
+      track: tracker?.state(),
+    });
   }
 
   function paint(): void {
@@ -195,18 +248,11 @@ export function runView(
     setStyle(markerEl, 'left', `${pct.toFixed(2)}%`);
 
     if (spot.index !== cued) {
-      cued = spot.index;
-      ticked = -1;
-      kindEl.textContent = seg.kind === 'run' ? 'RUN' : 'WALK';
-      stage.dataset.kind = seg.kind;
-      stage.dataset.effort = seg.effort ?? '';
+      showSegment(spot.index);
       replay(kindEl, 'swap');
       replay(countEl, 'pulse');
       beep(seg.kind);
       speak(cueFor(spot.index));
-      tracker?.setKind(seg.kind, 0);
-      if (spot.index === segs.length - 1)
-        hintEl.innerHTML = '<a class="tap" href="#/run/tips">cool-down stretches →</a>';
       if (seg.bpm && settings.metronome) metronome(seg.bpm);
       else stopMetronome();
     }
@@ -242,6 +288,7 @@ export function runView(
       }
     }
     recordRun(week, run, seconds, extra);
+    clearLive();
     setResult({ week, run, durationSec: seconds, partial, programme, ...extra });
     location.hash = '#/done';
   }
@@ -251,7 +298,7 @@ export function runView(
     if (on) {
       pausedAt = now();
       stage.classList.add('paused');
-      hintEl.textContent = 'tap to resume';
+      showHint();
       liveEl.textContent = 'Paused';
       stopSpeech();
       stopMetronome();
@@ -259,12 +306,13 @@ export function runView(
       pausedFor += now() - (pausedAt ?? now());
       pausedAt = null;
       stage.classList.remove('paused');
-      hintEl.textContent = '';
+      showHint();
       liveEl.textContent = 'Running again';
       const seg = segs[Math.max(0, cued)];
       if (seg?.bpm && settings.metronome) metronome(seg.bpm);
     }
     paint();
+    keep();
   }
 
   let holdTimer = 0;
@@ -306,8 +354,20 @@ export function runView(
   const ticker = window.setInterval(() => {
     paint();
     if (Date.now() > dimAt && pausedAt === null) document.body.classList.add('dim');
+    if (Date.now() - savedAt > SAVE_MS) keep();
   }, 100);
   whenAdvanced(paint);
+  if (live) {
+    stage.dataset.phase = 'run';
+    stage.classList.toggle('paused', pausedAt !== null);
+    lastPaint = Math.min(Math.max(elapsed(), 0), plan.totalSec);
+    const { index } = locate(plan, lastPaint);
+    if (index < segs.length) showSegment(index);
+    // a fresh page is silent until it is touched
+    stage.addEventListener('pointerdown', unlockAudio, { once: true });
+    const bpm = segs[index]?.bpm;
+    if (bpm && settings.metronome && pausedAt === null) metronome(bpm);
+  }
   paint();
 
   let lock: WakeLockSentinel | null = null;
@@ -320,11 +380,13 @@ export function runView(
   };
   const onVisible = (): void => {
     if (document.visibilityState === 'visible') void takeLock();
+    else keep();
   };
   void takeLock();
   document.addEventListener('visibilitychange', onVisible);
 
   return () => {
+    keep();
     clearInterval(ticker);
     clearTimeout(holdTimer);
     whenAdvanced(null);

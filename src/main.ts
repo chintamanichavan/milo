@@ -26,6 +26,7 @@ const chunks = {
 async function route(): Promise<void> {
   const mine = ++token;
   cleanup();
+  cleanup = () => {};
   const parts = location.hash.replace(/^#\/?/, '').split('/');
   document.body.dataset.view = [parts[0] || 'today', parts[1]].filter(Boolean).join('-');
   const tab = (parts[0] || 'run') as Tab;
@@ -37,12 +38,22 @@ async function route(): Promise<void> {
   };
 
   const [a, b, c, d] = parts;
-  if (a === 'run' && b === 'history') (await chunks.runPages()).runHistoryView(app);
-  else if (a === 'run' && b === 'tips') (await chunks.runPages()).tipsView(app);
-  else if (a === 'run' && b === 'plans') (await chunks.runPages()).plansView(app);
-  else if (a === 'run' && b === 'settings') (await chunks.runPages()).runSettingsView(app);
-  else if (a === 'run' && b === 'certificate') (await chunks.runPages()).certificateView(app);
-  else if (a === 'run' && b && Number.isNaN(Number(b))) {
+  if (a === 'run' && b === 'history') {
+    const { runHistoryView } = await chunks.runPages();
+    mount(() => (cleanup = runHistoryView(app)));
+  } else if (a === 'run' && b === 'tips') {
+    const { tipsView } = await chunks.runPages();
+    mount(() => (cleanup = tipsView(app)));
+  } else if (a === 'run' && b === 'plans') {
+    const { plansView } = await chunks.runPages();
+    mount(() => (cleanup = plansView(app)));
+  } else if (a === 'run' && b === 'settings') {
+    const { runSettingsView } = await chunks.runPages();
+    mount(() => (cleanup = runSettingsView(app)));
+  } else if (a === 'run' && b === 'certificate') {
+    const { certificateView } = await chunks.runPages();
+    mount(() => (cleanup = certificateView(app)));
+  } else if (a === 'run' && b && Number.isNaN(Number(b))) {
     const { runView } = await chunks.runEngine();
     mount(() => (cleanup = runView(app, Number(c) || 1, Number(d) || 1, b)));
   } else if (a === 'run') {
@@ -60,44 +71,74 @@ async function route(): Promise<void> {
   } else if (a === 'lift' && b === 'exercise') {
     const { liftExerciseView } = await chunks.liftExercise();
     mount(() => (cleanup = liftExerciseView(app, c)));
-  } else if (a === 'lift' && b?.startsWith('library')) (await chunks.liftPages()).libraryView(app);
-  else if (a === 'lift' && b === 'routines') (await chunks.liftPages()).routinesView(app);
-  else if (a === 'lift' && b === 'routine') (await chunks.liftPages()).routineEditView(app, c);
-  else if (a === 'lift' && b === 'history') (await chunks.liftPages()).liftHistoryView(app);
-  else if (a === 'lift' && b === 'body') (await chunks.liftPages()).bodyView(app);
-  else if (a === 'lift' && b?.startsWith('stats')) (await chunks.liftPages()).liftStatsView(app);
-  else if (a === 'lift' && b === 'progress') (await chunks.liftPages()).progressView(app);
-  else if (a === 'lift' && b === 'settings') (await chunks.liftPages()).liftSettingsView(app);
-  else if (a === 'lift' && b?.startsWith('print')) (await import('./lift/views/guide')).liftPrintView(app);
-  else if (a === 'lift' && b === 'report') (await import('./lift/views/more')).liftReportView(app);
-  else if (a === 'lift' && b === 'data') (await import('./lift/views/more')).liftDataView(app);
-  else if (a === 'lift' && b?.startsWith('import')) (await import('./lift/views/more')).liftImportView(app);
-  else if (a === 'lift') {
+  } else if (a === 'lift' && b?.startsWith('library')) {
+    const { libraryView } = await chunks.liftPages();
+    mount(() => (cleanup = libraryView(app)));
+  } else if (a === 'lift' && b === 'routines') {
+    const { routinesView } = await chunks.liftPages();
+    mount(() => (cleanup = routinesView(app)));
+  } else if (a === 'lift' && b === 'routine') {
+    const { routineEditView } = await chunks.liftPages();
+    mount(() => (cleanup = routineEditView(app, c)));
+  } else if (a === 'lift' && b === 'history') {
+    const { liftHistoryView } = await chunks.liftPages();
+    mount(() => (cleanup = liftHistoryView(app)));
+  } else if (a === 'lift' && b === 'body') {
+    const { bodyView } = await chunks.liftPages();
+    mount(() => (cleanup = bodyView(app)));
+  } else if (a === 'lift' && b?.startsWith('stats')) {
+    const { liftStatsView } = await chunks.liftPages();
+    mount(() => (cleanup = liftStatsView(app)));
+  } else if (a === 'lift' && b === 'progress') {
+    const { progressView } = await chunks.liftPages();
+    mount(() => (cleanup = progressView(app)));
+  } else if (a === 'lift' && b === 'settings') {
+    const { liftSettingsView } = await chunks.liftPages();
+    mount(() => (cleanup = liftSettingsView(app)));
+  } else if (a === 'lift' && b?.startsWith('print')) {
+    const { liftPrintView } = await import('./lift/views/guide');
+    mount(() => (cleanup = liftPrintView(app)));
+  } else if (a === 'lift' && b === 'report') {
+    const { liftReportView } = await import('./lift/views/more');
+    mount(() => (cleanup = liftReportView(app)));
+  } else if (a === 'lift' && b === 'data') {
+    const { liftDataView } = await import('./lift/views/more');
+    mount(() => (cleanup = liftDataView(app)));
+  } else if (a === 'lift' && b?.startsWith('import')) {
+    const { liftImportView } = await import('./lift/views/more');
+    mount(() => (cleanup = liftImportView(app)));
+  } else if (a === 'lift') {
     const { liftTodayView } = await chunks.lift();
     mount(() => (cleanup = liftTodayView(app)));
-  }
-  else if (a === 'week' && b === 'plan') (await chunks.week()).weekPlanView(app);
-  else if (a === 'week') {
+  } else if (a === 'week' && b === 'plan') {
+    const { weekPlanView } = await chunks.week();
+    mount(() => weekPlanView(app));
+  } else if (a === 'week') {
     const { weekView } = await chunks.week();
     mount(() => (cleanup = weekView(app)));
-  }
-  else if (a === 'water' && b === 'stats') (await chunks.water()).waterStatsView(app);
-  else if (a === 'water' && b === 'challenges') (await chunks.water()).waterChallengesView(app);
-  else if (a === 'water' && b === 'pets') (await chunks.water()).waterPetsView(app);
-  else if (a === 'water' && b === 'settings') (await chunks.water()).waterSettingsView(app);
-  else if (a === 'water') {
+  } else if (a === 'water' && b === 'stats') {
+    const { waterStatsView } = await chunks.water();
+    mount(() => waterStatsView(app));
+  } else if (a === 'water' && b === 'challenges') {
+    const { waterChallengesView } = await chunks.water();
+    mount(() => waterChallengesView(app));
+  } else if (a === 'water' && b === 'pets') {
+    const { waterPetsView } = await chunks.water();
+    mount(() => waterPetsView(app));
+  } else if (a === 'water' && b === 'settings') {
+    const { waterSettingsView } = await chunks.water();
+    mount(() => waterSettingsView(app));
+  } else if (a === 'water') {
     const { waterTodayView } = await chunks.water();
     mount(() => (cleanup = waterTodayView(app)));
-  }
-  else if (a === 'health') {
+  } else if (a === 'health') {
     const { healthView } = await chunks.health();
     mount(() => (cleanup = healthView(app, b, c)));
-  }
-  else {
+  } else {
     const { todayView } = await chunks.run();
     mount(() => (cleanup = todayView(app)));
   }
-  scrollTo(0, 0);
+  if (mine === token) scrollTo(0, 0);
 }
 
 applyTheme();
@@ -152,7 +193,7 @@ const updateSW = registerSW({
     document.dispatchEvent(new CustomEvent('milo:update-ready'));
     const settle = (): void => {
       const view = document.body.dataset.view ?? '';
-      const busy = view.startsWith('run-') || view.startsWith('lift-session');
+      const busy = view.startsWith('run-') || view === 'done' || view.startsWith('lift-session');
       if (busy) return;
       window.removeEventListener('hashchange', settle);
       void updateSW(true);
@@ -168,7 +209,18 @@ const updateSW = registerSW({
   check: async (): Promise<'ready' | 'current' | 'offline'> => {
     if (!navigator.onLine) return 'offline';
     try { await swReg?.update(); } catch { /* no network */ }
-    await new Promise((r) => setTimeout(r, 1500));
+    // a new build has to download before it can wait its turn
+    const coming = swReg?.installing;
+    if (coming)
+      await new Promise<void>((done) => {
+        const look = (): void => {
+          if (coming.state !== 'installing') done();
+        };
+        coming.addEventListener('statechange', look);
+        look();
+      });
+    // workbox-window reports the waiting worker 200 ms after it installs
+    await new Promise((r) => setTimeout(r, 500));
     return updateReady ? 'ready' : 'current';
   },
   apply: () => { void updateSW(true); },
