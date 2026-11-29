@@ -33,6 +33,9 @@ const down = (lb: number, inc: number, fraction: number): number => {
 
 const BACK_OFF = 0.1;
 const DELOAD = 0.15;
+/** RPE: every set at least GRIND earns no step, every set at most EASY earns two */
+const GRIND = 9.5;
+const EASY = 7;
 
 /** a deload does one set fewer, but always one */
 export const deloadSets = (sets: number): number => Math.max(1, sets - 1);
@@ -41,7 +44,8 @@ export const deloadSets = (sets: number): number => Math.max(1, sets - 1);
 const working = (sets: SetLog[]): SetLog[] =>
   sets.filter((s) => s.done && s.reps > 0 && s.type !== 'w');
 
-const topWeight = (sets: SetLog[]): number => Math.max(...working(sets).map((s) => s.weightLb), 0);
+/** the sets the plan is judged on: a drop set is lighter and shorter on purpose */
+const straight = (sets: SetLog[]): SetLog[] => working(sets).filter((s) => s.type !== 'd');
 
 export interface SuggestOptions {
   /** target RPE for the working sets, if the routine has one */
@@ -60,16 +64,17 @@ export function suggest(
   inc: number,
   options: SuggestOptions = {},
 ): Suggestion {
-  const last = past[past.length - 1];
-  if (!last || working(last).length === 0)
+  const logs = past.filter((sets) => straight(sets).length > 0);
+  const last = logs.at(-1);
+  if (!last)
     return {
       weightLb: null,
       move: 'new',
       why: 'First time on this one — find a weight where the last two reps are hard.',
     };
 
-  const sets = working(last);
-  const weight = topWeight(last);
+  const sets = straight(last);
+  const weight = Math.max(...sets.map((s) => s.weightLb));
   const reps = sets.map((s) => s.reps);
   const list = reps.join(', ');
   const rpes = sets.map((s) => s.rpe).filter((r): r is number => typeof r === 'number');
@@ -84,36 +89,33 @@ export function suggest(
     return { weightLb: light, move: light < weight ? 'down' : 'hold', why: `Deload: ${changes.join(', ')}.` };
   }
 
-  // autoregulation: what the last session felt like beats what the numbers say
-  if (rpes.length >= sets.length && sets.length > 0) {
-    const hardest = Math.max(...rpes);
-    const easiest = Math.min(...rpes);
-    if (hardest >= 9.5)
+  // a drop set fills a planned slot, but only straight sets have to reach the top
+  if (working(last).length >= item.sets && reps.every((r) => r >= item.high)) {
+    // with every set rated, how it felt decides the size of the step
+    const rated = rpes.length === sets.length;
+    if (rated && Math.min(...rpes) >= GRIND)
       return {
         weightLb: weight,
         move: 'hold',
-        why: `Every set was an RPE ${hardest} grind — same weight until it feels like an eight.`,
+        why: `Hit ${list}, but every set was RPE ${GRIND} or more — same weight until it feels easier.`,
       };
-    if (easiest <= 7 && reps.every((r) => r >= item.high))
+    if (rated && Math.max(...rpes) <= EASY)
       return {
         weightLb: up(up(weight, inc), inc),
         move: 'up',
-        why: `${list} at RPE ${easiest} with reps to spare — two steps up this time.`,
+        why: `${list} at RPE ${Math.max(...rpes)} or less — two steps up this time.`,
       };
-  }
-
-  if (sets.length >= item.sets && reps.every((r) => r >= item.high))
     return {
       weightLb: up(weight, inc),
       move: 'up',
       why: `Hit ${list} at ${weight} lb — time to go up.`,
     };
+  }
 
   const short = (log: SetLog[] | undefined): boolean => {
-    const s = log ? working(log) : [];
-    return s.length > 0 && s.some((x) => x.reps < item.low);
+    return !!log && straight(log).some((x) => x.reps < item.low);
   };
-  if (short(last) && short(past[past.length - 2]))
+  if (short(last) && short(logs.at(-2)))
     return {
       weightLb: down(weight, inc, BACK_OFF),
       move: 'down',

@@ -259,6 +259,23 @@ await test('deload switch', async (page) => {
   t('and leaves the switch for the next one', (await lift(page)).settings.deloadNext, true);
 });
 
+/* ---------- progression ---------- */
+
+await test('progression', async (page) => {
+  await go(page, '#/lift/session/');
+  await squatted(page, 12);
+  await page.evaluate(() => {
+    const l = JSON.parse(localStorage.getItem('c25k.lift.v1'));
+    const sets = l.sessions[0].entries[0].sets;
+    sets.forEach((s, i) => (s.rpe = [7, 8, 9.5][i]));
+    sets.push({ weightLb: 150, reps: 6, done: true, type: 'd', rpe: 10 });
+    localStorage.setItem('c25k.lift.v1', JSON.stringify(l));
+  });
+  await page.reload();
+  await page.waitForSelector('.set');
+  t('a hard last set and a drop set do not block a step', await shape(page), [210, 210, 210]);
+});
+
 /* ---------- 4 and 5. typed text ---------- */
 
 const NASTY = `a "quoted" & <img src=x onerror="window.__ran=1">'`;
