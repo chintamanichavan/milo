@@ -361,6 +361,91 @@ await test('empty lift', async (page) => {
   t('one ticked set is a session', await page.getAttribute('.wk-tick[data-sys=workout]', 'aria-pressed'), 'true');
 });
 
+/* ---------- routines that change under a session ---------- */
+
+/** edits the stored lift state with a function of it, then reloads */
+const change = async (page, edit) => {
+  await page.evaluate((src) => {
+    const l = JSON.parse(localStorage.getItem('c25k.lift.v1'));
+    new Function('l', src)(l);
+    localStorage.setItem('c25k.lift.v1', JSON.stringify(l));
+  }, edit);
+  await page.reload();
+  await page.waitForTimeout(400);
+};
+const past = `l.sessions = [{ date: '2026-01-01T00:00:00Z', routineId: l.routines[0].id, durationSec: 9, entries: l.routines[0].items.map((i) => ({ exerciseId: i.exerciseId, sets: [{ weightLb: 50, reps: 8, done: true, type: 'n' }] })) }];`;
+
+await test('no routines', async (page) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await go(page, '#/lift/session/');
+  await change(page, `${past} l.routines = []; l.active = null;`);
+  await go(page, '#/lift');
+  t('Lift opens with no routines', await text(page, '.hero h1'), 'No routines · yet');
+  t('and does not name an old session after another routine', (await text(page, 'details.day summary span')).endsWith('Workout'), true);
+  await page.click('.hero .big');
+  await page.waitForSelector('#newRoutine');
+  await go(page, '#/lift/history');
+  await go(page, '#/lift/session/');
+  t('a session with nothing to start from goes to Routines', await page.evaluate(() => location.hash), '#/lift/routines');
+  await page.click('#newRoutine');
+  await page.waitForTimeout(400);
+  await go(page, '#/lift');
+  t('a new routine brings START back', await text(page, '#start'), 'START');
+  t('nothing threw', errors, []);
+});
+
+// with and without the plan the session now carries: the second is one begun on the old version
+for (const [label, forget] of [['session', ''], ['old session', 'delete l.active.plan; delete l.active.name;']])
+  await test(`shortened ${label}`, async (page) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await go(page, '#/lift/session/');
+    await change(page, past);
+    await page.waitForSelector('.set');
+    const entries = (await lift(page)).active.entries.map((e) => e.exerciseId);
+    await change(page, `${forget} l.routines[0].items.shift(); l.routines[0].items.pop();`);
+    await page.waitForSelector('.set');
+    t(`a shortened routine leaves the ${label} as it was`, (await lift(page)).active.entries.map((e) => e.exerciseId), entries);
+    await page.click('[data-open="' + (entries.length - 1) + '"]');
+    await page.fill('.set .r', '8');
+    await page.click('.set .tick');
+    await page.click('#finish');
+    await page.waitForSelector('.done.sealed');
+    t('it finishes once', (await lift(page)).sessions.length, 2);
+    t('and nothing threw', errors, []);
+  });
+
+await test('deleted', async (page) => {
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await go(page, '#/lift/session/');
+  await page.fill('.set .r', '8');
+  await page.click('.set .tick');
+  const named = (await lift(page)).routines[0].name;
+  await change(page, 'l.routines = [];');
+  await go(page, '#/lift');
+  t('a deleted routine keeps its session and name', [await text(page, '#start'), (await text(page, '.hero h1')).startsWith(named)], ['CONTINUE', true]);
+  await page.click('#start');
+  await page.click('#finish');
+  await page.waitForSelector('.done.sealed');
+  await go(page, '#/lift/history');
+  t('history keeps the name too', (await page.$$eval('tr[data-session] td', (x) => x.map((e) => e.textContent)))[1], named);
+  t('and nothing threw', errors, []);
+});
+
+await test('reordered', async (page) => {
+  await go(page, '#/lift/session/');
+  await change(page, 'l.routines[0].items.reverse();');
+  await page.waitForSelector('.set');
+  await page.click('[data-swap]');
+  await page.click('label:has(#forever)');
+  await page.click('[data-alt]');
+  await page.waitForTimeout(300);
+  const l = await lift(page);
+  t('a kept swap finds its exercise in a reordered routine', l.routines[0].items.at(-1).exerciseId, l.active.entries[0].exerciseId);
+});
+
 /* ---------- progression ---------- */
 
 await test('progression', async (page) => {

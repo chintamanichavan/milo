@@ -24,6 +24,7 @@ import {
   loadLift,
   saveLift,
   saveRoutine,
+  sessionName,
   setLiftSettings,
   setsDone,
   showWeight,
@@ -275,7 +276,7 @@ export function liftHistoryView(root: HTMLElement): () => void {
     .map(
       ({ s, i }) => `<tr data-session="${i}">
         <td>${new Date(s.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</td>
-        <td>${esc(state.routines.find((r) => r.id === s.routineId)?.name ?? s.routineId)}</td>
+        <td>${esc(sessionName(state, s))}</td>
         <td class="mono">${setsDone(s)} sets · ${showWeight(volumeOf(s), units)}</td>
         <td class="mono">${clock(s.durationSec)}</td></tr>`,
     )
@@ -306,7 +307,7 @@ export function liftHistoryView(root: HTMLElement): () => void {
         month: 'short',
         day: 'numeric',
       }),
-      `<p class="line">${esc(state.routines.find((r) => r.id === session.routineId)?.name ?? '')} · ${setsDone(
+      `<p class="line">${esc(sessionName(state, session))} · ${setsDone(
         session,
       )} sets · ${showWeight(volumeOf(session), units)}</p>
        ${session.entries
@@ -336,7 +337,7 @@ export function liftHistoryView(root: HTMLElement): () => void {
       const next = loadLift();
       saveRoutine({
         id: `copy-${Date.now()}`,
-        name: `${state.routines.find((r) => r.id === session.routineId)?.name ?? 'Session'} copy`,
+        name: `${sessionName(state, session)} copy`,
         folder: 'Copies',
         items: session.entries.map((e) =>
           newItem(e.exerciseId, e.sets.filter((s) => s.type !== 'w').length || 3, 8, 12),

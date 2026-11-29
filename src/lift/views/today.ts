@@ -10,7 +10,7 @@ import {
   weeklyVolume,
   weekStreak,
   nextRoutine,
-  routineById,
+  sessionName,
   sessionsThisWeek,
   setsDone,
   volumeOf,
@@ -39,7 +39,7 @@ function historyBlock(state: LiftState): string {
             <td>${done[0]?.weightLb || ''} × ${reps}</td></tr>`;
         })
         .join('');
-      return `<details class="day"><summary><span>${day(s.date)} · ${esc(routineById(state, s.routineId).name)}</span>
+      return `<details class="day"><summary><span>${day(s.date)} · ${esc(sessionName(state, s))}</span>
         <span class="sub">${setsDone(s)} sets · ${lb(volumeOf(s))}</span></summary>
         <table>${lines}</table></details>`;
     })
@@ -72,11 +72,23 @@ function nudges(state: LiftState): string {
 export function liftTodayView(root: HTMLElement): () => void {
   const state = loadLift();
   const active = state.active;
-  const routine = active ? routineById(state, active.routineId) : nextRoutine(state);
-  const last = [...state.sessions].reverse().find((s) => s.routineId === routine.id);
-  const names = routine.items.map((i) => exerciseById(state, i.exerciseId).name);
-  const sets = routine.items.reduce((n, i) => n + i.sets, 0);
-  const others = state.routines.filter((r) => r.id !== routine.id);
+  const next = nextRoutine(state);
+  // what is under way wins over what is next, even if its routine has been deleted since
+  const up = active
+    ? {
+        id: active.routineId,
+        name: sessionName(state, active),
+        ids: active.entries.map((e) => e.exerciseId),
+        sets: active.entries.reduce((n, e) => n + e.sets.length, 0),
+      }
+    : next && {
+        id: next.id,
+        name: next.name,
+        ids: next.items.map((i) => i.exerciseId),
+        sets: next.items.reduce((n, i) => n + i.sets, 0),
+      };
+  const last = [...state.sessions].reverse().find((s) => s.routineId === up?.id);
+  const others = state.routines.filter((r) => r.id !== up?.id);
 
   root.innerHTML = `
     <section class="today">
@@ -88,14 +100,20 @@ export function liftTodayView(root: HTMLElement): () => void {
         <p class="tag section">Lift · ${sessionsThisWeek(state)} this week${
           weekStreak(state) > 1 ? ` · ${weekStreak(state)}-week streak` : ''
         }${state.settings.deloadNext ? ' · deload next' : ''}</p>
-        <h1>${esc(routine.name)}<span><i> · </i>${
+        ${
+          up
+            ? `<h1>${esc(up.name)}<span><i> · </i>${
           active ? 'in progress' : last ? `last ${daysAgo(last.date)}` : 'not yet done'
         }</span></h1>
-        <p class="line">${esc(names.join(' · '))}</p>
-        <p class="line sub">${routine.items.length} exercises · ${sets} sets · ${REST_DEFAULT}s rest</p>
-        <a class="big tap" id="start" href="#/lift/session/${routine.id}">${
+        <p class="line">${esc(up.ids.map((id) => exerciseById(state, id).name).join(' · '))}</p>
+        <p class="line sub">${up.ids.length} exercises · ${up.sets} sets · ${REST_DEFAULT}s rest</p>
+        <a class="big tap" id="start" href="#/lift/session/${up.id}">${
           active ? 'CONTINUE' : 'START'
-        }</a>
+        }</a>`
+            : `<h1>No routines<span><i> · </i>yet</span></h1>
+        <p class="line">Make one, or let Milo build you a plan.</p>
+        <a class="big tap" href="#/lift/routines">ROUTINES</a>`
+        }
         ${
           others.length
             ? `<p class="line sub mid">or ${others

@@ -19,6 +19,7 @@ import {
   saveGym,
   saveLift,
   saveRoutine,
+  sessionName,
   setsDone,
   showWeight,
   switchGym,
@@ -38,9 +39,6 @@ const shell = (active: string, body: string): string => `
     ${body}
   </section>`;
 
-const routineName = (state: LiftState, session: Session): string =>
-  state.routines.find((r) => r.id === session.routineId)?.name ?? session.note?.split('\n')[0] ?? 'Workout';
-
 const working = (sets: SetLog[]): SetLog[] => sets.filter((s) => s.done && s.type !== 'w');
 
 const longDate = (iso: string): string =>
@@ -52,7 +50,7 @@ const longDate = (iso: string): string =>
 export function sessionText(state: LiftState, session: Session): string {
   const units = state.settings.units;
   const lines = [
-    `${routineName(state, session)} — ${longDate(session.date)}`,
+    `${sessionName(state, session)} — ${longDate(session.date)}`,
     `${clock(session.durationSec)} · ${setsDone(session)} working sets · ${showWeight(volumeOf(session), units)} lifted`,
     '',
   ];
@@ -118,7 +116,7 @@ export async function sessionCard(state: LiftState, session: Session): Promise<B
   g.fillText('MILO · LIFT', 80, 110);
   g.fillStyle = '#e9eef1';
   g.font = `800 92px ${sans}`;
-  g.fillText(routineName(state, session), 80, 230, w - 160);
+  g.fillText(sessionName(state, session), 80, 230, w - 160);
   g.fillStyle = '#7d888f';
   g.font = `400 36px ${sans}`;
   g.fillText(longDate(session.date), 80, 290);
@@ -189,10 +187,10 @@ export async function sessionCard(state: LiftState, session: Session): Promise<B
 
 export async function shareSession(state: LiftState, session: Session): Promise<void> {
   const blob = await sessionCard(state, session);
-  const file = new File([blob], `milo-${routineName(state, session).replace(/\s+/g, '-').toLowerCase()}.png`, { type: 'image/png' });
+  const file = new File([blob], `milo-${sessionName(state, session).replace(/\s+/g, '-').toLowerCase()}.png`, { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: routineName(state, session) });
+      await navigator.share({ files: [file], title: sessionName(state, session) });
       return;
     } catch (error) {
       if ((error as DOMException).name === 'AbortError') return;
@@ -339,7 +337,7 @@ export function liftCsv(state: LiftState): string {
           lines.push(
             [
               new Date(s.date).toISOString().replace('T', ' ').slice(0, 19),
-              routineName(state, s),
+              sessionName(state, s),
               `${Math.round(s.durationSec / 60)}m`,
               exerciseById(state, e.exerciseId).name,
               x.type === 'w' ? 'W' : String(i + 1),

@@ -7,7 +7,7 @@ import { clock } from '../../ui/time';
 import { toast } from '../../ui/toast';
 import { ratingHtml } from '../evaluate';
 import { GEAR_NAMES } from '../library';
-import { alternatives, type RoutineItem } from '../data';
+import { alternatives, type Routine, type RoutineItem } from '../data';
 import { warmupSets } from '../plan';
 import { findPrs } from '../records';
 import { deloadSets, suggest, type SetLog, type SetType } from '../progression';
@@ -21,6 +21,7 @@ import {
   restFor,
   routineById,
   saveLift,
+  sessionName,
   setsDone,
   showWeight,
   toLb,
@@ -46,16 +47,17 @@ const ghostFor = (past: SetLog[][], index: number): string => {
   return set ? `${set.weightLb} × ${set.reps}` : '—';
 };
 
-function begin(state: LiftState, routineId: string): Active {
-  const routine = routineById(state, routineId);
+function begin(state: LiftState, routine: Routine): Active {
   const deload = !!state.settings.deloadNext;
   return {
     date: new Date().toISOString(),
     routineId: routine.id,
+    name: routine.name,
     durationSec: 0,
     startedAt: now(),
     open: 0,
     deload,
+    plan: routine.items.map((i) => ({ ...i })),
     entries: routine.items.map((entry) => {
       const ex = exerciseById(state, entry.exerciseId);
       const tip = suggest(pastSets(state, entry.exerciseId), entry, ex.inc, {
@@ -75,18 +77,35 @@ function begin(state: LiftState, routineId: string): Active {
   };
 }
 
+/** for a session begun before sessions carried their own plan */
+function planFrom(active: Active, routine: Routine | undefined): RoutineItem[] {
+  const items = routine?.items ?? [];
+  return active.entries.map((e, i) => ({
+    ...(items.find((x) => x.exerciseId === e.exerciseId) ??
+      items[i] ?? { exerciseId: e.exerciseId, sets: e.sets.length, low: 8, high: 12 }),
+  }));
+}
+
 export function liftSessionView(root: HTMLElement, routineId: string): () => void {
   let state = loadLift();
   const untouched = !!state.active && setsDone(state.active) === 0;
-  if (!state.active || (routineId && state.active.routineId !== routineId && untouched))
-    state.active = begin(state, routineId || state.routines[0].id);
+  const asked = routineById(state, routineId) ?? state.routines[0];
+  const current = state.active ? routineById(state, state.active.routineId) : undefined;
+  if (asked && (!state.active || (routineId && state.active.routineId !== routineId && untouched)))
+    state.active = begin(state, asked);
   // the deload switch was flipped before any set was logged
-  else if (untouched && !!state.active.deload !== !!state.settings.deloadNext)
-    state.active = begin(state, state.active.routineId);
+  else if (current && untouched && !!state.active?.deload !== !!state.settings.deloadNext)
+    state.active = begin(state, current);
   // begun before sessions remembered it themselves
-  else state.active.deload ??= !!state.settings.deloadNext;
+  else if (state.active) state.active.deload ??= !!state.settings.deloadNext;
+  // no session and no routine to start one from
+  if (!state.active) {
+    location.hash = '#/lift/routines';
+    return () => {};
+  }
   const active = state.active;
-  const routine = routineById(state, active.routineId);
+  const plan = (active.plan ??= planFrom(active, current));
+  const name = sessionName(state, active);
   const units = state.settings.units;
 
   let finished = false;
@@ -106,7 +125,7 @@ export function liftSessionView(root: HTMLElement, routineId: string): () => voi
   root.innerHTML = `
     <section class="lift">
       <header class="run-head">
-        <span class="tag"><a class="tap" href="#/lift">${esc(routine.name)}</a>${
+        <span class="tag"><a class="tap" href="#/lift">${esc(name)}</a>${
           active.deload ? ' · deload' : ''
         }</span>
         <button class="link tap gym-chip" id="gym">${esc(activeGym(state).name)}</button>
@@ -129,7 +148,7 @@ export function liftSessionView(root: HTMLElement, routineId: string): () => voi
   function drawList(): void {
     exsEl.innerHTML = active.entries
       .map((entry, i) => {
-        const cfg = routine.items[i] as RoutineItem;
+        const cfg = plan[i];
         const ex = exerciseById(state, entry.exerciseId);
         const done = entry.sets.filter((s) => s.done).length;
         const superset = cfg?.group ? `<span class="tag ss">superset ${cfg.group}</span>` : '';
@@ -187,7 +206,7 @@ export function liftSessionView(root: HTMLElement, routineId: string): () => voi
   }
 
   function startRest(exerciseId: string): void {
-    const cfg = routine.items.find((x) => x.exerciseId === exerciseId);
+    const cfg = plan[active.open];
     restId = exerciseId;
     resting = true;
     restEnd = now() + (cfg?.restSec ?? restFor(state, exerciseId)) * 1000;
@@ -260,6 +279,7 @@ export function liftSessionView(root: HTMLElement, routineId: string): () => voi
     const session = {
       date: active.date,
       routineId: active.routineId,
+      name,
       entries: active.entries,
       durationSec: Math.round((now() - active.startedAt) / 1000),
       note: active.note,
@@ -282,8 +302,8 @@ export function liftSessionView(root: HTMLElement, routineId: string): () => voi
       .map((entry, i) => {
         if (!entry.sets.some((s) => s.done && s.type !== 'w')) return '';
         const ex = exerciseById(state, entry.exerciseId);
-        const tip = suggest(pastSets(state, entry.exerciseId), routine.items[i], ex.inc, {
-          rpe: routine.items[i]?.rpe,
+        const tip = suggest(pastSets(state, entry.exerciseId), plan[i], ex.inc, {
+          rpe: plan[i].rpe,
         });
         const from = Math.max(
           ...entry.sets.filter((s) => s.done && s.type !== 'w').map((s) => s.weightLb),
@@ -297,7 +317,7 @@ export function liftSessionView(root: HTMLElement, routineId: string): () => voi
 
     root.innerHTML = `
       <section class="done sealed">
-        <h1>${esc(routine.name)}<br>logged</h1>
+        <h1>${esc(name)}<br>logged</h1>
         <div class="tally">
           <div><b>${setsDone(session)}</b><span>sets</span></div>
           <div><b>${showWeight(volumeOf(session), units)}</b><span>lifted</span></div>
@@ -415,8 +435,12 @@ export function liftSessionView(root: HTMLElement, routineId: string): () => voi
         entry.exerciseId = id;
         if ((host.querySelector('#forever') as HTMLInputElement).checked) {
           const next = loadLift();
-          const target = next.routines.find((r) => r.id === routine.id);
-          if (target && target.items[active.open]) target.items[active.open].exerciseId = id;
+          // the routine may have been reordered since: go by exercise, not by place
+          const items = routineById(next, active.routineId)?.items ?? [];
+          const was = plan[active.open].exerciseId;
+          const target = items[active.open]?.exerciseId === was ? items[active.open] : items.find((x) => x.exerciseId === was);
+          if (target) target.exerciseId = id;
+          plan[active.open].exerciseId = id;
           saveLift(next);
         }
         save();

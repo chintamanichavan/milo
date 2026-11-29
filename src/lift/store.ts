@@ -1,4 +1,12 @@
-import { DEFAULT_ROUTINES, LIBRARY, REST_DEFAULT, type Exercise, type Gear, type Routine } from './data';
+import {
+  DEFAULT_ROUTINES,
+  LIBRARY,
+  REST_DEFAULT,
+  type Exercise,
+  type Gear,
+  type Routine,
+  type RoutineItem,
+} from './data';
 import type { SetLog } from './progression';
 
 export interface Entry {
@@ -10,6 +18,8 @@ export interface Entry {
 export interface Session {
   date: string;
   routineId: string;
+  /** the routine's name on the day, for when it is deleted later */
+  name?: string;
   entries: Entry[];
   durationSec: number;
   note?: string;
@@ -60,6 +70,8 @@ export interface LiftSettings {
 export interface Active extends Session {
   startedAt: number;
   open: number;
+  /** one item per entry, copied at the start, so editing the routine cannot break the session */
+  plan?: RoutineItem[];
 }
 
 export interface LiftState {
@@ -166,12 +178,16 @@ export function exerciseById(state: LiftState, id: string): Exercise {
   );
 }
 
-export function routineById(state: LiftState, id: string): Routine {
-  return state.routines.find((r) => r.id === id) ?? state.routines[0];
+export function routineById(state: LiftState, id: string): Routine | undefined {
+  return state.routines.find((r) => r.id === id);
 }
 
-/** Days A and B take turns. */
-export function nextRoutine(state: LiftState): Routine {
+/** What to call a session: its routine, the name it had, or the note an import came with. */
+export const sessionName = (state: LiftState, session: Session): string =>
+  routineById(state, session.routineId)?.name ?? session.name ?? session.note?.split('\n')[0] ?? 'Workout';
+
+/** Days A and B take turns. Undefined when every routine has been deleted. */
+export function nextRoutine(state: LiftState): Routine | undefined {
   const last = state.sessions[state.sessions.length - 1];
   if (!last) return state.routines[0];
   const at = state.routines.findIndex((r) => r.id === last.routineId);
