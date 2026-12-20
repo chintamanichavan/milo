@@ -3923,3 +3923,12 @@ ol.guide-list li::marker {
   border-color: var(--run);
   color: var(--run);
 }
+
+.pl-rows .link.on {
+  color: var(--run);
+}
+
+.plate-art {
+  display: flex;
+  justify-content: center;
+}

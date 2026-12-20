@@ -20,6 +20,7 @@ const chunks = {
   liftPages: () => import('./lift/views/pages'),
   week: () => import('./week/views/pages'),
   water: () => import('./water/views/pages'),
+  plate: () => import('./plate/views/pages'),
 };
 
 async function route(): Promise<void> {
@@ -29,7 +30,7 @@ async function route(): Promise<void> {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
   document.body.dataset.view = [parts[0] || 'today', parts[1]].filter(Boolean).join('-');
   const tab = (parts[0] || 'run') as Tab;
-  setActiveTab(['lift', 'week', 'water'].includes(tab) ? tab : 'run');
+  setActiveTab(['lift', 'week', 'water', 'plate'].includes(tab) ? tab : 'run');
 
   const mount = (next: () => void): void => {
     // a slow chunk must never render over a newer route
@@ -121,6 +122,9 @@ async function route(): Promise<void> {
   } else if (a === 'week') {
     const { weekView } = await chunks.week();
     mount(() => (cleanup = weekView(app)));
+  } else if (a === 'plate') {
+    const { plateView } = await chunks.plate();
+    mount(() => (cleanup = plateView(app, b ?? '')));
   } else if (a === 'water' && b === 'stats') {
     const { waterStatsView } = await chunks.water();
     mount(() => waterStatsView(app));
@@ -163,6 +167,7 @@ document.addEventListener(
     if (where.includes('lift')) void chunks.lift();
     else if (where.includes('week')) void chunks.week();
     else if (where.includes('water')) void chunks.water();
+    else if (where.includes('plate')) void chunks.plate();
     else void chunks.run();
   },
   { passive: true, capture: true },

@@ -19,3 +19,5 @@ export const TABS_KEY = 'c25k.nav.v1';
 export const BODY_KEY = 'c25k.body.v1';
 /** the weekly page: clean, cook, workout, study */
 export const WEEK_KEY = 'c25k.week.v1';
+/** the Plate tab: height, today's ticks, the weekly prep checklist */
+export const PLATE_KEY = 'c25k.plate.v1';
