@@ -1,0 +1,23 @@
+import { WAIST_GOAL_IN, averageOf, rateNote, thisWeek, waistAge } from './rate.ts';
+let bad = 0;
+const t = (name, got, want) => {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  if (!ok) bad++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`, ok ? '' : `\n  got ${JSON.stringify(got)}\n want ${JSON.stringify(want)}`);
+};
+const r = (date, lb) => ({ date, lb });
+const two = [r('2027-01-04', 180), r('2027-01-06', 182), r('2027-01-12', 179), r('2027-01-14', 179)];
+t('average of the seven days ending on the 14th', averageOf(two, '2027-01-14'), 179);
+t('and the week before it', averageOf(two, '2027-01-14', 7), 181);
+t('no readings, no average', averageOf([], '2027-01-14'), null);
+t('rate is the change in the weekly average', Math.round(thisWeek(two, '2027-01-14').ratePct * 100) / 100, -1.1);
+t('one week of data has no rate', thisWeek([r('2027-01-14', 180)], '2027-01-14').ratePct, null);
+t('on target', rateNote(-0.6), 'Right on the 0.5–0.7% a week target.');
+t('too fast is calm and says why', rateNote(-1.2).startsWith('Faster than 1% a week costs muscle'), true);
+t('slow is not scolded', rateNote(-0.2).includes('Give it another week'), true);
+t('no data says what to do', rateNote(null).startsWith('Weigh in most days'), true);
+t('waist age', waistAge([{ date: '2027-01-01' }, { date: '2027-01-10' }], '2027-01-20'), 10);
+t('no waist yet', waistAge([], '2027-01-20'), null);
+t('90 cm in inches', Math.round(WAIST_GOAL_IN * 10) / 10, 35.4);
+console.log(bad ? `${bad} FAILED` : 'body: all green');
+process.exit(bad ? 1 : 0);

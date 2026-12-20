@@ -1,6 +1,8 @@
 import { esc } from '../../ui/dom';
 import { miloMark } from '../../badge';
 import { bindBodyPanels, bodyPanels } from '../../body/views';
+import { WAIST_GOAL_IN, rateNote, thisWeek, waistAge } from '../../body/rate';
+import { loadBody } from '../../body/store';
 import { addWeight, loadWeights, trend as weightTrend } from '../../body/weight';
 import { barList, columns, lineChart } from '../../ui/chart';
 import { sheet } from '../../ui/sheet';
@@ -369,14 +371,40 @@ export function bodyView(root: HTMLElement): () => void {
   const state = loadLift();
   const units = state.settings.units;
   const draw = (): void => {
-    const line = weightTrend(loadWeights());
+    const readings = loadWeights();
+    const line = weightTrend(readings);
+    const today = dayKey();
+    const week = thisWeek(readings, today);
+    const waists = loadBody().measurements.filter((m) => m.waist);
+    const waistDays = waistAge(waists, today);
+    const waist = waists.at(-1)?.waist;
     root.innerHTML = shell(
       'body',
       `<div class="hero">
         <p class="tag section">Body</p>
-        <h1>${line.length ? showWeight(line[line.length - 1].lb, units) : '—'}<span><i> · </i>trend weight</span></h1>
-        <p class="line sub">${line.length > 1 ? 'The trend smooths out the day-to-day noise of the scale.' : 'Weigh in a few times and a trend appears.'}</p>
+        <h1>${week.average !== null ? showWeight(week.average, units) : '—'}<span><i> · </i>7-day average</span></h1>
+        ${week.ratePct !== null ? `<p class="line">${week.ratePct > 0 ? '+' : ''}${week.ratePct.toFixed(1)}% a week</p>` : ''}
+        <p class="line sub">${rateNote(week.ratePct)}</p>
         <div class="chips"><button class="chip tap" id="addW">+ weigh-in</button></div>
+      </div>
+      <div class="panel">
+        <p class="tag">Waist<span>goal under 90 cm</span></p>
+        <p class="line">${
+          waist ? `${waist} in · ${Math.round(waist * 2.54)} cm` : 'No waist measurement yet.'
+        }${waist && waist < WAIST_GOAL_IN ? ' · under the goal' : ''}</p>
+        <p class="line sub">${
+          waistDays === null || waistDays >= 14
+            ? 'Measure it every two weeks, first thing in the morning. Use + measurements below.'
+            : `Measured ${waistDays === 0 ? 'today' : `${waistDays} days ago`}. Next one in about ${14 - waistDays} days.`
+        }</p>
+      </div>
+      <div class="panel">
+        <p class="tag">Signs to ease off</p>
+        <ul class="pl-rows plain">
+          <li><b>Low mood that lingers</b></li><li><b>Poor sleep</b></li>
+          <li><b>Falling performance</b></li><li><b>Thinking about food most of the day</b></li>
+        </ul>
+        <p class="line sub">Go back to maintenance for a week or two. See a doctor if low mood stays.</p>
       </div>
       <div class="panel"><p class="tag">Weight</p>${lineChart(line.map((p) => p.lb), 'trend weight')}</div>
       ${bodyPanels()}`,
