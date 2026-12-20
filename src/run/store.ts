@@ -55,6 +55,8 @@ export interface Flags {
   hintSeen?: boolean;
   graduated?: boolean;
   certificateSeen?: boolean;
+  /** Road to 25 April was chosen for you once, after Couch to 5K */
+  roadOffered?: boolean;
 }
 
 export interface State {
@@ -92,11 +94,17 @@ export function load(): State {
     const raw = localStorage.getItem(KEY);
     if (!raw) return blank();
     const parsed = JSON.parse(raw) as Partial<State>;
-    return {
+    const state: State = {
       completedRuns: Array.isArray(parsed.completedRuns) ? parsed.completedRuns : [],
       settings: { ...defaults(), ...(parsed.settings ?? {}) },
       flags: parsed.flags ?? {},
     };
+    // someone who has finished Couch to 5K moves on to the road, once; they can switch back
+    if (!state.flags.roadOffered && graduated(state)) {
+      state.flags.roadOffered = true;
+      if (state.settings.programme === 'c25k') state.settings.programme = 'road';
+    }
+    return state;
   } catch {
     return blank();
   }

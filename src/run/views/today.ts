@@ -5,6 +5,8 @@ import { toast } from '../../ui/toast';
 import { nextRunDay } from '../ics';
 import { clearLive, liveHref, loadLive } from '../live';
 import { planOf, programmeById } from '../plans';
+import { RACE_LINE, daysToRace } from '../road';
+import { now } from '../../clock';
 import {
   claimCelebrate,
   doneCount,
@@ -41,6 +43,7 @@ export function todayView(root: HTMLElement): () => void {
   const celebrate = claimCelebrate();
   const tip = prog.id === 'c25k' ? WEEK_TIPS[week] : undefined;
   const done = runsIn(state, prog.id).length;
+  const toRace = daysToRace(new Date(now()));
 
   let order = 0;
   const grid = Array.from({ length: prog.weeks }, (_, wi) => {
@@ -108,6 +111,14 @@ export function todayView(root: HTMLElement): () => void {
           repeatWeek && !live
             ? `<p class="line sub">Week ${repeatWeek} felt hard? A week done twice still counts.</p>
                <a class="link tap" href="#/run/${prog.id}/${repeatWeek}/1">Repeat week ${repeatWeek}</a>`
+            : ''
+        }
+        ${
+          prog.id === 'road' && toRace >= 0
+            ? `<div class="tipcard"><span class="tag">Race day · Sunday 25 April</span>
+                 <b>${toRace === 0 ? 'Today' : toRace === 1 ? '1 day to go' : `${toRace} days to go`}</b>
+                 <span class="line sub">${RACE_LINE}</span></div>
+               <p class="line sub">Thursday is an optional easy run. Add it by hand in History.</p>`
             : ''
         }
         ${

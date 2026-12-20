@@ -1,0 +1,26 @@
+import { bigJump, daysToRace, isEasyRoadWeek, roadWeekOn } from './road.ts';
+let bad = 0;
+const t = (name, got, want) => {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  if (!ok) bad++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`, ok ? '' : `\n  got ${JSON.stringify(got)}\n want ${JSON.stringify(want)}`);
+};
+t('race day is 0 days away on 25 April', daysToRace(new Date(2027, 3, 25)), 0);
+t('112 days from the first Monday', daysToRace(new Date(2027, 0, 4)), 111);
+t('the day after is -1', daysToRace(new Date(2027, 3, 26)), -1);
+t('days count by the calendar across the March clock change', daysToRace(new Date(2027, 2, 13)), 43);
+t('before the road starts', roadWeekOn(new Date(2027, 0, 3)), 0);
+t('first Monday is week 1', roadWeekOn(new Date(2027, 0, 4)), 1);
+t('first Sunday is week 1', roadWeekOn(new Date(2027, 0, 10)), 1);
+t('race Sunday is week 16', roadWeekOn(new Date(2027, 3, 25)), 16);
+t('after the race', roadWeekOn(new Date(2027, 3, 26)), 17);
+t('easy weeks are 4, 8 and 12', [1, 4, 8, 12, 16].map(isEasyRoadWeek), [false, true, true, true, false]);
+const run = (date, min, km) => ({ date, durationSec: min * 60, distanceKm: km });
+const past = [run('2027-01-10T12:00:00Z', 30, 4)];
+t('11 percent longer in time', bigJump(run('2027-01-20T12:00:00Z', 34, 4), past), { by: 'time' });
+t('exactly 10 percent is fine', bigJump(run('2027-01-20T12:00:00Z', 33, 4), past), null);
+t('longer in distance only', bigJump(run('2027-01-20T12:00:00Z', 30, 4.6), past), { by: 'distance' });
+t('older than 30 days is forgotten', bigJump(run('2027-02-20T12:00:00Z', 40, 6), past), null);
+t('a first run has nothing to compare', bigJump(run('2027-01-20T12:00:00Z', 40, 6), []), null);
+console.log(bad ? `${bad} FAILED` : 'road: all green');
+process.exit(bad ? 1 : 0);

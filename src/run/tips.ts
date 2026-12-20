@@ -69,6 +69,26 @@ export const WEEK_TIPS: Record<number, Tip> = {
   },
 };
 
+/** for the road to 25 April: Chicago running, one line each */
+export const ROAD_TIPS: Tip[] = [
+  {
+    title: 'The Lakefront Trail',
+    body: ['It is flat and about 18 miles long. Run 1.55 miles out and 1.55 miles back for a full 5k.'],
+  },
+  {
+    title: 'Wind',
+    body: ['Run out into the wind, then come back with it behind you.'],
+  },
+  {
+    title: 'Ice',
+    body: ['Use a treadmill or an indoor track, or swap the run with a strength day.'],
+  },
+  {
+    title: 'Layers',
+    body: ['Dress as if it were 10°C warmer than it is. Cover your hands and ears.'],
+  },
+];
+
 export interface Move {
   name: string;
   how: string;

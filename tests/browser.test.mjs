@@ -159,7 +159,7 @@ await test('false start', async (page) => {
 await test('by hand', async (page) => {
   const done = (...list) => page.evaluate((list) => {
     const completedRuns = list.map(([week, run, manual]) => ({ week, run, date: new Date().toISOString(), durationSec: 1834, ...(manual ? { manual } : {}) }));
-    localStorage.setItem('c25k.v1', JSON.stringify({ completedRuns }));
+    localStorage.setItem('c25k.v1', JSON.stringify({ completedRuns, flags: { roadOffered: true } }));
   }, list);
   const next = async () => {
     await go(page, '#/run/history');

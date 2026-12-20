@@ -22,7 +22,7 @@ import {
   updateRun,
   type CompletedRun,
 } from '../store';
-import { COOL_DOWN_MOVES, WARM_UP_MOVES, WEEK_TIPS } from '../tips';
+import { COOL_DOWN_MOVES, ROAD_TIPS, WARM_UP_MOVES, WEEK_TIPS } from '../tips';
 
 import { runSubNav } from './subnav';
 
@@ -167,6 +167,11 @@ export function tipsView(root: HTMLElement): () => void {
           ${tip.body.map((p) => `<p class="line">${p}</p>`).join('')}</details>`,
       )
       .join('')}
+    <p class="tag section">Running in Chicago</p>
+    ${ROAD_TIPS.map(
+      (tip) => `<details class="day tip"><summary><span>${tip.title}</span><span class="sub">read</span></summary>
+        ${tip.body.map((p) => `<p class="line">${p}</p>`).join('')}</details>`,
+    ).join('')}
     <div class="panel" id="warmup">
       <p class="tag">Warm-up · five minutes before you run</p>
       <ul class="moves">${moves(WARM_UP_MOVES)}</ul>
@@ -188,7 +193,7 @@ export function plansView(root: HTMLElement): () => void {
     .map(
       (p) => `<div class="card plan${state.settings.programme === p.id ? ' on' : ''}">
         <b>${p.name}</b>
-        <span class="tag">${p.weeks} weeks · ${p.runsPerWeek} a week</span>
+        <span class="tag">${p.weeks} weeks · ${p.runsPerWeek} a week${p.id === 'road' ? ' · suggested' : ''}</span>
         <p class="line sub">${p.blurb}</p>
         <button class="link tap" data-plan="${p.id}" ${open ? '' : 'disabled'}>
           ${state.settings.programme === p.id ? 'current plan' : 'choose this'}</button>

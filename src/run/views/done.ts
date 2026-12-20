@@ -3,6 +3,7 @@ import { clock } from '../../ui/time';
 import { toast } from '../../ui/toast';
 import { distanceLabel, paceLabel, routeSvg } from '../gps';
 import { programmeById } from '../plans';
+import { bigJump } from '../road';
 import { load, updateRun, weekDone, type CompletedRun } from '../store';
 import { RUNS_PER_WEEK, TOTAL_WEEKS } from '../weeks';
 
@@ -45,6 +46,8 @@ export function doneView(root: HTMLElement): () => void {
     programme.id === 'c25k' && run === RUNS_PER_WEEK && weekDone(state, week);
   const graduating = programme.id === 'c25k' && week === TOTAL_WEEKS && run === RUNS_PER_WEEK;
   const units = state.settings.units;
+  const last = state.completedRuns[index];
+  const jump = !partial && last ? bigJump(last, state.completedRuns.slice(0, index)) : null;
 
   root.innerHTML = `
     <section class="done">
@@ -66,6 +69,11 @@ export function doneView(root: HTMLElement): () => void {
           ? 'You stopped early, and that is fine. Some is better than none.'
           : PRAISE[(week + run) % PRAISE.length]
       }</p>
+      ${
+        jump
+          ? `<p class="line sub">That was a big step up in ${jump.by}: more than 10% over your longest in the last 30 days. Take it easy for the next one.</p>`
+          : ''
+      }
       ${
         result.distanceKm
           ? `<div class="tally">
