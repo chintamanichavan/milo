@@ -11,6 +11,9 @@ import {
   TRAIN_WEEK,
   WEEK_PAGE,
 } from '../../plan/train';
+import { DAY_PAGE, WEEKDAY, currentSlot } from '../../plan/day';
+import { DEFAULT_PLAN, KINDS, weekday } from '../model';
+import { loadWeek } from '../store';
 import { subNav } from './pages';
 
 const shell = (active: string, body: string): string => `
@@ -122,4 +125,54 @@ export function weekMoveView(root: HTMLElement): void {
       <p class="line sub">${m.road.foot}</p>
     </div>`,
   );
+}
+
+/** what the 6 pm slot says: today's session from the week, in the plan's words */
+function trainToday(day: number): { title: string; sub: string } {
+  const kind = loadWeek().plan[day];
+  if (kind === DEFAULT_PLAN[day]) return TRAIN_WEEK[day];
+  const k = KINDS.find((x) => x.id === kind)!;
+  return { title: k.label, sub: k.line };
+}
+
+/** Your day: a weekday timeline with the current slot marked, then the weekend */
+export function weekDayView(root: HTMLElement): () => void {
+  const paint = (): void => {
+    const d = new Date(now());
+    const day = weekday(d);
+    const slot = day < 5 ? currentSlot(d.getHours() * 60 + d.getMinutes()) : -1;
+    const train = trainToday(day);
+    root.innerHTML = shell(
+      'day',
+      `<div class="hero">
+        <p class="tag section">${DAY_PAGE.eyebrow}</p>
+        <h1>${DAY_PAGE.title}</h1>
+        <p class="line sub">${DAY_PAGE.lead}</p>
+      </div>
+      <div class="panel">
+        <p class="tag">${DAY_PAGE.weekday}</p>
+        <ol class="pl-time">${WEEKDAY.map((s, i) => {
+          const state = slot < 0 ? '' : i === slot ? ' now' : i < slot ? ' past' : '';
+          const note = s.train && day < 5 ? `${train.title}. ${train.sub}.` : s.note;
+          const title = s.href ? `<a href="${s.href}">${s.title}</a>` : s.title;
+          return `<li class="pl-slot${state}"${i === slot ? ' aria-current="time"' : ''}>
+            <span class="mono">${s.at}</span><div><b>${title}</b><span>${note}</span></div></li>`;
+        }).join('')}</ol>
+      </div>
+      ${[DAY_PAGE.saturday, DAY_PAGE.sunday]
+        .map((x) => `<div class="panel"><p class="tag">${x.title}</p><ul class="pl-rows plain">${x.lines.map((l) => `<li><span>${l}</span></li>`).join('')}</ul></div>`)
+        .join('')}
+      <div class="panel">
+        <p class="tag">${DAY_PAGE.study.title}</p>
+        <p class="line">${DAY_PAGE.study.line}</p>
+      </div>`,
+    );
+  };
+  paint();
+  // no timer: it looks again when the app comes back to the front
+  const onShow = (): void => {
+    if (document.visibilityState === 'visible') paint();
+  };
+  document.addEventListener('visibilitychange', onShow);
+  return () => document.removeEventListener('visibilitychange', onShow);
 }

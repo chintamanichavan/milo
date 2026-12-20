@@ -3932,3 +3932,48 @@ ol.guide-list li::marker {
   display: flex;
   justify-content: center;
 }
+
+.pl-time {
+  display: grid;
+  gap: calc(var(--u) * 1.5);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.pl-slot {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: calc(var(--u) * 1.5);
+  padding-left: calc(var(--u) * 1.5);
+  border-left: 2px solid transparent;
+  transition: opacity 0.2s ease;
+}
+
+.pl-slot .mono {
+  color: var(--muted);
+  font: 500 var(--t12) / 1.8 var(--mono);
+}
+
+.pl-slot b {
+  display: block;
+  font: 500 var(--t17) / 1.3 var(--sans);
+}
+
+.pl-slot span:not(.mono) {
+  color: var(--muted);
+  font-size: var(--t14);
+  line-height: 1.5;
+}
+
+.pl-slot.past {
+  opacity: 0.6;
+}
+
+.pl-slot.now {
+  border-left-color: var(--run);
+}
+
+.pl-slot.now .mono {
+  color: var(--run);
+}

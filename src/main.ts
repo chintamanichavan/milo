@@ -119,6 +119,9 @@ async function route(): Promise<void> {
   } else if (a === 'week' && b === 'move') {
     const { weekMoveView } = await import('./week/views/plan');
     mount(() => weekMoveView(app));
+  } else if (a === 'week' && b === 'day') {
+    const { weekDayView } = await import('./week/views/plan');
+    mount(() => (cleanup = weekDayView(app)));
   } else if (a === 'week') {
     const { weekView } = await chunks.week();
     mount(() => (cleanup = weekView(app)));
