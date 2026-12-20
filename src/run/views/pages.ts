@@ -22,6 +22,7 @@ import {
   updateRun,
   type CompletedRun,
 } from '../store';
+import { MOVE_PAGE } from '../../plan/train';
 import { COOL_DOWN_MOVES, ROAD_TIPS, WARM_UP_MOVES, WEEK_TIPS } from '../tips';
 
 import { runSubNav } from './subnav';
@@ -216,7 +217,14 @@ export function plansView(root: HTMLElement): () => void {
           : `<button class="link tap" id="already">I already run 30 minutes — open them</button>`
       }
     </div>
-    <div class="cards">${cards}</div>`,
+    <div class="cards">${cards}</div>
+    <div class="panel">
+      <p class="tag">${MOVE_PAGE.road.title}<span>${MOVE_PAGE.road.sub}</span></p>
+      <ul class="pl-rows plain">${MOVE_PAGE.road.phases
+        .map((p) => `<li><b>${p.name}</b><span>${p.what}</span></li>`)
+        .join('')}</ul>
+      <p class="line sub">${MOVE_PAGE.road.foot}</p>
+    </div>`,
   );
 
   root.querySelector('#already')?.addEventListener('click', () => {

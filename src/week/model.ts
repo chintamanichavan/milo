@@ -1,17 +1,18 @@
 /**
- * The weekly page: four systems, 22 boxes, redrawn every Monday and reviewed on Sunday.
+ * The weekly page: five systems, 27 boxes, redrawn every Monday and reviewed on Sunday.
  * Days are counted Monday first (0 = Mon … 6 = Sun), the way the paper page is drawn.
  * No imports, so the tests can load it straight into node.
  */
 
-export type System = 'clean' | 'cook' | 'workout' | 'study';
-export type Kind = 'run' | 'lift' | 'active' | 'long' | 'easy';
+export type System = 'clean' | 'cook' | 'workout' | 'study' | 'move';
+export type Kind = 'run' | 'lift' | 'active' | 'long' | 'easy' | 'sport';
 
 export const SYSTEMS: { id: System; label: string }[] = [
   { id: 'clean', label: 'Clean' },
   { id: 'cook', label: 'Cook' },
   { id: 'workout', label: 'Workout' },
   { id: 'study', label: 'Study' },
+  { id: 'move', label: 'Move' },
 ];
 
 export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -35,29 +36,53 @@ export const DEEP = [
   'Wardrobe sort-out, bathroom grout, drains',
 ];
 
-/** Wednesday cooks for Thu–Sat, Sunday for Mon–Wed */
-export const COOK: (string | null)[] = [null, null, 'Cook for Thu–Sat', null, null, null, 'Cook for Mon–Wed, then reset the kitchen'];
+/** one cook a week, on Sunday */
+export const COOK: (string | null)[] = [null, null, null, null, null, null, 'Cook for the week: chicken, usal, rice, a dozen eggs, 30–40 min'];
+
+/** four weeknight blocks, then the weekend; Friday evening is for volleyball */
+export const STUDY: (string | null)[] = [
+  'Study block, 1 h 45 min',
+  'Study block, 1 h 45 min',
+  'Study block, 1 h 45 min',
+  'Study block, 1 h 45 min',
+  null,
+  'Two study blocks, morning and afternoon',
+  'One study block after the run',
+];
+
+/** which Move cards a day asks for, besides the evening mobility every day has */
+export const MOVE_CARDS: string[][] = [
+  ['Power and agility'],
+  ['Ankles'],
+  ['Shoulders'],
+  ['Ankles', 'Yoga or flow'],
+  ['Shoulders'],
+  [],
+  ['Ankles'],
+];
 
 export const KINDS: { id: Kind; label: string; line: string }[] = [
   { id: 'run', label: 'Run', line: 'Run day' },
   { id: 'lift', label: 'Lift', line: 'Lift day' },
-  { id: 'active', label: 'Active', line: 'Active: 20–30 min walk, mobility, stretching' },
-  { id: 'long', label: 'Long', line: 'Long: a longer run, hike or ride' },
+  { id: 'active', label: 'Active', line: 'Active: yoga or mobility, optional easy run' },
+  { id: 'long', label: 'Long', line: 'Long easy run, build towards 5–6 km' },
   { id: 'easy', label: 'Easy', line: 'Easy: a light walk' },
+  { id: 'sport', label: 'Sport', line: 'Volleyball. Ankle and shoulder warm-up first.' },
 ];
 
-/** lift Mon/Wed/Fri, run Tue/Thu/Sat, easy Sunday */
-export const DEFAULT_PLAN: Kind[] = ['lift', 'run', 'lift', 'run', 'lift', 'run', 'easy'];
+/** lift Mon, Wed, Sat; run Tue; yoga Thu; volleyball Fri; long run Sunday */
+export const DEFAULT_PLAN: Kind[] = ['lift', 'run', 'lift', 'active', 'sport', 'lift', 'long'];
 
 export const weekday = (d: Date): number => (d.getDay() + 6) % 7;
 
 export function due(system: System, day: number): boolean {
   if (system === 'clean') return CLEAN[day] !== null;
   if (system === 'cook') return COOK[day] !== null;
+  if (system === 'study') return STUDY[day] !== null;
   return true;
 }
 
-/** boxes on a full week: 6 clean, 2 cook, 7 workout, 7 study */
+/** boxes on a full week: 6 clean, 1 cook, 7 workout, 6 study, 7 move */
 export const MAX = SYSTEMS.reduce((n, s) => n + DAYS.filter((_, d) => due(s.id, d)).length, 0);
 
 export function deepTask(d: Date): string {
@@ -91,7 +116,7 @@ export const weekDates = (d: Date): Date[] => {
 /** Run's reminder counts Sunday as 0; the week counts Monday as 0 */
 export const runDays = (plan: Kind[]): number[] =>
   plan
-    .map((k, i) => (k === 'run' ? (i + 1) % 7 : -1))
+    .map((k, i) => (k === 'run' || k === 'long' ? (i + 1) % 7 : -1))
     .filter((d) => d >= 0)
     .sort((a, b) => a - b);
 

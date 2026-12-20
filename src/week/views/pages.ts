@@ -3,13 +3,14 @@ import { now } from '../../clock';
 import { esc } from '../../ui/dom';
 import { dayKey } from '../../ui/time';
 import { toast } from '../../ui/toast';
-import { COOK, DAYS, KINDS, MAX, SYSTEMS, cleanTask, due, previousMonday, weekDates, weekday, type System } from '../model';
+import { MOVE_PAGE, TRAIN_WEEK, WEEK_PAGE } from '../../plan/train';
+import { COOK, DAYS, DEFAULT_PLAN, KINDS, MAX, MOVE_CARDS, STUDY, SYSTEMS, cleanTask, due, previousMonday, weekDates, weekday, type Kind, type System } from '../model';
 import { canTick, isTicked, loadWeek, logged, planFor, saveWeek, setPlan, toggle, weekScore } from '../store';
 
-function subNav(active: string): string {
+export function subNav(active: string): string {
   const link = (id: string, label: string): string =>
     `<a class="subtab tap${active === id ? ' on' : ''}" href="#/week${id ? `/${id}` : ''}">${label}</a>`;
-  return `<nav class="subnav">${link('', 'This week')}${link('plan', 'Plan')}</nav>`;
+  return `<nav class="subnav">${link('', 'This week')}${link('plan', 'Plan')}${link('train', 'Train')}${link('move', 'Move')}${link('day', 'Day')}</nav>`;
 }
 
 const shell = (active: string, body: string): string => `
@@ -21,11 +22,30 @@ const shell = (active: string, body: string): string => `
 
 const box = (on: boolean): string => `<i class="wk-box${on ? ' on' : ''}" aria-hidden="true"></i>`;
 
+/** the plan's own words for the day, when the day is as planned; otherwise the kind's line */
+export function workoutLine(kind: Kind, day: number): string {
+  const set = TRAIN_WEEK[day];
+  if (kind !== DEFAULT_PLAN[day]) return KINDS.find((k) => k.id === kind)!.line;
+  return `${set.title}: ${set.sub}${set.also ? `. ${set.also}` : ''}`;
+}
+
+/** evening mobility every day, the day's Move cards, and ten minutes for the mind */
+function moveLines(day: number): string {
+  const cards = MOVE_PAGE.cards;
+  const extras = MOVE_CARDS[day].map((title) => {
+    const card = cards.find((c) => c.title === title)!;
+    return `${card.title}: ${card.when}`;
+  });
+  return [`${cards[1].title}: ${cards[1].when}`, ...extras, 'Mind: 10 min that is not training or work'].join('\n');
+}
+
 /** what each system asks of today, in a line */
 function taskLine(system: System, d: Date, workout: string, study: string): string {
+  const day = weekday(d);
   if (system === 'clean') return cleanTask(d) ?? 'Off today';
-  if (system === 'cook') return COOK[weekday(d)] ?? 'No cooking today';
-  return system === 'workout' ? workout : `Deep work, ${study}`;
+  if (system === 'cook') return COOK[day] ?? 'No cooking today';
+  if (system === 'move') return moveLines(day);
+  return system === 'workout' ? workout : `${STUDY[day]}, ${study}`;
 }
 
 export function weekView(root: HTMLElement): () => void {
@@ -39,7 +59,8 @@ export function weekView(root: HTMLElement): () => void {
     const keys = dates.map((d) => dayKey(d));
     const kind = KINDS.find((k) => k.id === planFor(state, today))!;
     const done = logs.get(key);
-    const workout = done ? `${kind.line} · logged in ${done === 'run' ? 'Run' : 'Lift'}` : `${kind.line} · ${state.settings.workoutAt}`;
+    const line = workoutLine(kind.id, day);
+    const workout = done ? `${line} · logged in ${done === 'run' ? 'Run' : 'Lift'}` : `${line} · ${state.settings.workoutAt}`;
     const study = day < 5 ? state.settings.studyWeekday : state.settings.studyWeekend;
     const lastMonday = previousMonday(today);
     const lastFix = state.reviews[dayKey(lastMonday)]?.fix;
@@ -51,8 +72,8 @@ export function weekView(root: HTMLElement): () => void {
         const on = isTicked(state, logs, key, s.id);
         const auto = s.id === 'workout' && !!done;
         const go =
-          s.id === 'workout' && !done && (kind.id === 'run' || kind.id === 'lift')
-            ? `<a class="link tap" href="${kind.id === 'run' ? '#/' : '#/lift'}">Open ${kind.label}</a>`
+          s.id === 'workout' && !done && (kind.id === 'run' || kind.id === 'long' || kind.id === 'lift')
+            ? `<a class="link tap" href="${kind.id === 'lift' ? '#/lift' : '#/'}">Open ${kind.id === 'lift' ? 'Lift' : 'Run'}</a>`
             : '';
         const topic =
           s.id === 'study'
@@ -61,7 +82,7 @@ export function weekView(root: HTMLElement): () => void {
         return `<li class="wk-row">
           <button class="wk-tick tap" data-sys="${s.id}"${auto ? ' disabled' : ''} aria-pressed="${on}"
             aria-label="${s.label}">${box(on)}</button>
-          <div><b>${s.label}</b><p class="sub">${esc(taskLine(s.id, today, workout, study))}</p>${topic}</div>
+          <div><b>${s.label}</b><p class="sub">${esc(taskLine(s.id, today, workout, study)).replace(/\n/g, '<br>')}</p>${topic}</div>
           ${go}
         </li>`;
       })
@@ -101,6 +122,8 @@ export function weekView(root: HTMLElement): () => void {
           <input class="num wk-topic" id="slipped" type="text" maxlength="80" value="${esc(review.slipped)}"></label>
         <label class="field"><span class="sub">One fix for next week</span>
           <input class="num wk-topic" id="fix" type="text" maxlength="80" value="${esc(review.fix)}"></label>
+        <p class="tag">${WEEK_PAGE.signs.title}</p>
+        <p class="line sub">${WEEK_PAGE.signs.line}</p>
       </div>`,
     );
 

@@ -24,14 +24,20 @@ export interface WeekState {
   /** Sunday reviews, keyed by that week's Monday */
   reviews: Record<string, Review>;
   settings: WeekSettings;
+  /** 2 once the plan below has been put in place */
+  v?: number;
 }
+
+const WEEK_VERSION = 2;
+const OLD_STUDY = { studyWeekday: '20:00–21:30', studyWeekend: '10:00–11:00' };
 
 const blank = (): WeekState => ({
   plan: [...DEFAULT_PLAN],
   ticks: {},
   topics: {},
   reviews: {},
-  settings: { workoutAt: '07:30', studyWeekday: '20:00–21:30', studyWeekend: '10:00–11:00' },
+  settings: { workoutAt: '18:00', studyWeekday: '19:30–21:15', studyWeekend: '10:00–11:00' },
+  v: WEEK_VERSION,
 });
 
 export function loadWeek(): WeekState {
@@ -39,16 +45,35 @@ export function loadWeek(): WeekState {
     const parsed = JSON.parse(localStorage.getItem(WEEK_KEY) ?? 'null') as Partial<WeekState> | null;
     if (!parsed) return blank();
     const b = blank();
-    return {
+    const state: WeekState = {
       plan: parsed.plan?.length === 7 ? parsed.plan : b.plan,
       ticks: parsed.ticks ?? {},
       topics: parsed.topics ?? {},
       reviews: parsed.reviews ?? {},
       settings: { ...b.settings, ...(parsed.settings ?? {}) },
+      v: parsed.v,
     };
+    if ((state.v ?? 1) < WEEK_VERSION) {
+      moveToPlan(state);
+      saveWeek(state);
+      followRunDays(state);
+    }
+    return state;
   } catch {
     return blank();
   }
+}
+
+/**
+ * Version 2, once: the week from the fat-loss plan. Ticks, topics and reviews are kept;
+ * times are only changed if they were never touched.
+ */
+function moveToPlan(state: WeekState): void {
+  const b = blank();
+  state.plan = [...b.plan];
+  if (state.settings.workoutAt === '07:30') state.settings.workoutAt = b.settings.workoutAt;
+  if (state.settings.studyWeekday === OLD_STUDY.studyWeekday) state.settings.studyWeekday = b.settings.studyWeekday;
+  state.v = WEEK_VERSION;
 }
 
 export function saveWeek(state: WeekState): void {
@@ -88,6 +113,10 @@ export function toggle(state: WeekState, day: string, system: System): void {
 export function setPlan(state: WeekState, day: number, kind: Kind): void {
   state.plan[day] = kind;
   saveWeek(state);
+  followRunDays(state);
+}
+
+function followRunDays(state: WeekState): void {
   const days = runDays(state.plan);
   if (!days.length) return;
   const run = loadRun();
