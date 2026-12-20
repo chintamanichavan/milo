@@ -1,6 +1,9 @@
 import {
   DEFAULT_ROUTINES,
   LIBRARY,
+  OLD_FOLDER,
+  PLAN_ROUTINES,
+  inRotation,
   REST_DEFAULT,
   type Exercise,
   type Gear,
@@ -84,6 +87,8 @@ export interface LiftState {
   favourites: string[];
   measurements: Measurement[];
   settings: LiftSettings;
+  /** which shape of the stored data this is; see migrate */
+  v?: number;
 }
 
 export { LIFT_KEY } from '../keys';
@@ -119,6 +124,8 @@ export function activeGym(state: LiftState): Gym {
 /** can this gym do this exercise? */
 export const gymHas = (gym: Gym, gear: Gear): boolean => gear === 'bodyweight' || gym.equipment.includes(gear);
 
+const LIFT_VERSION = 2;
+
 const blank = (): LiftState => ({
   routines: DEFAULT_ROUTINES.map((r) => ({ ...r, items: r.items.map((i) => ({ ...i })) })),
   sessions: [],
@@ -128,6 +135,7 @@ const blank = (): LiftState => ({
   favourites: [],
   measurements: [],
   settings: defaults(),
+  v: LIFT_VERSION,
 });
 
 export function loadLift(): LiftState {
@@ -140,10 +148,26 @@ export function loadLift(): LiftState {
       ...parsed,
       settings: { ...defaults(), ...(parsed.settings ?? {}) },
     };
+    const before = state.v;
+    migrate(state);
+    if (state.v !== before) saveLift(withGym(state));
     return withGym(state);
   } catch {
     return withGym(blank());
   }
+}
+
+/**
+ * Version 2: Strength A, B and C come first, and the old Day A and Day B go to the Old folder.
+ * Routines, sessions and everything else stay exactly as they were.
+ */
+export function migrate(state: LiftState): void {
+  if ((state.v ?? 1) >= 2) return;
+  const have = new Set(state.routines.map((r) => r.id));
+  for (const r of state.routines)
+    if (r.folder === 'Starter' && (r.id === 'a' || r.id === 'b') && /^Day [AB]$/.test(r.name)) r.folder = OLD_FOLDER;
+  state.routines = [...PLAN_ROUTINES().filter((r) => !have.has(r.id)), ...state.routines];
+  state.v = 2;
 }
 
 /** the first gym is the one you already had: its bar, its plates, everything in it */
@@ -186,12 +210,13 @@ export function routineById(state: LiftState, id: string): Routine | undefined {
 export const sessionName = (state: LiftState, session: Session): string =>
   routineById(state, session.routineId)?.name ?? session.name ?? session.note?.split('\n')[0] ?? 'Workout';
 
-/** Days A and B take turns. Undefined when every routine has been deleted. */
+/** Strength A and B take turns; routines put away or optional are left out. Undefined when none are left. */
 export function nextRoutine(state: LiftState): Routine | undefined {
+  const turns = state.routines.filter(inRotation);
   const last = state.sessions[state.sessions.length - 1];
-  if (!last) return state.routines[0];
-  const at = state.routines.findIndex((r) => r.id === last.routineId);
-  return state.routines[(at + 1) % state.routines.length];
+  if (!last) return turns[0];
+  const at = turns.findIndex((r) => r.id === last.routineId);
+  return turns[(at + 1) % turns.length];
 }
 
 /** Sessions where that exercise was actually worked, oldest first. */

@@ -1,3 +1,4 @@
+import { EVERY_LIFT, SAME_DAY, STRENGTH } from '../plan/train';
 import { LIBRARY, type Exercise, type Gear } from './library';
 
 export type { Exercise, Gear };
@@ -26,6 +27,10 @@ export interface Routine {
   phase?: string;
   weekOfBlock?: number;
   deload?: boolean;
+  /** a few words shown on the board before you start */
+  note?: string;
+  /** left out of the turn-taking: it is there when you want it */
+  optional?: boolean;
 }
 
 export const REST_DEFAULT = 90;
@@ -38,26 +43,40 @@ export const item = (
   extra: Partial<RoutineItem> = {},
 ): RoutineItem => ({ exerciseId, sets, low, high, ...extra });
 
-export const DEFAULT_ROUTINES: Routine[] = [
-  {
-    id: 'a',
-    name: 'Day A',
-    folder: 'Starter',
-    items: [item('squat'), item('bench'), item('row'), item('db-curl'), item('knee-raise')],
-  },
-  {
-    id: 'b',
-    name: 'Day B',
-    folder: 'Starter',
-    items: [
-      item('rdl', 3, 5, 8),
-      item('ohp'),
-      item('pulldown'),
-      item('lateral-raise'),
-      item('calf-raise'),
-    ],
-  },
-];
+/** the folder for routines that are put away; their history stays */
+export const OLD_FOLDER = 'Old';
+export const PLAN_FOLDER = 'Fat-loss plan';
+
+/** the routines that take turns: not put away, not optional */
+export const inRotation = (r: Routine): boolean => r.folder !== OLD_FOLDER && !r.optional;
+
+const PLAN_NOTE = `${EVERY_LIFT} ${SAME_DAY}`;
+
+/** Strength A, B and C, built from the plan text so the two never drift apart */
+export const PLAN_ROUTINES = (): Routine[] =>
+  STRENGTH.map((session) => {
+    let group = 0;
+    const items = session.lines.flatMap((line) => {
+      const together = line.items.length > 1 ? ++group : undefined;
+      return line.items.map((i) =>
+        item(i.ex, i.sets, i.low, i.high, {
+          rpe: 8,
+          ...(together ? { group: together } : {}),
+          ...(i.note ? { note: i.note } : {}),
+        }),
+      );
+    });
+    return {
+      id: session.id,
+      name: session.name,
+      folder: PLAN_FOLDER,
+      items,
+      note: session.summary ? `${session.summary} ${PLAN_NOTE}` : PLAN_NOTE,
+      ...(session.optional ? { optional: true } : {}),
+    };
+  });
+
+export const DEFAULT_ROUTINES: Routine[] = PLAN_ROUTINES();
 
 /** rep-range presets offered when editing a routine */
 export const REP_PRESETS: { name: string; low: number; high: number }[] = [

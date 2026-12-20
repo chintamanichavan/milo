@@ -1,12 +1,16 @@
 import { esc } from '../../ui/dom';
 import { miloMark } from '../../badge';
 import { barList } from '../../ui/chart';
+import { now } from '../../clock';
+import { isEasyRoadWeek, roadWeekOn } from '../../run/road';
+import { OLD_FOLDER } from '../data';
 import { liftSubNav } from './pages';
 import {
   daysAgo,
   defaultRest,
   exerciseById,
   loadLift,
+  routineById,
   weeklyVolume,
   weekStreak,
   nextRoutine,
@@ -88,7 +92,9 @@ export function liftTodayView(root: HTMLElement): () => void {
         sets: next.items.reduce((n, i) => n + i.sets, 0),
       };
   const last = [...state.sessions].reverse().find((s) => s.routineId === up?.id);
-  const others = state.routines.filter((r) => r.id !== up?.id);
+  const others = state.routines.filter((r) => r.id !== up?.id && r.folder !== OLD_FOLDER);
+  const note = (active ? routineById(state, active.routineId) : next)?.note;
+  const easyWeek = isEasyRoadWeek(roadWeekOn(new Date(now())));
 
   root.innerHTML = `
     <section class="today">
@@ -107,6 +113,8 @@ export function liftTodayView(root: HTMLElement): () => void {
         }</span></h1>
         <p class="line">${esc(up.ids.map((id) => exerciseById(state, id).name).join(' · '))}</p>
         <p class="line sub">${up.ids.length} exercises · ${up.sets} sets · ${defaultRest(state)}s rest</p>
+        ${note ? `<p class="line sub">${esc(note)}</p>` : ''}
+        ${easyWeek ? `<p class="line sub">Easy week: do 30–50% fewer sets.</p>` : ''}
         <a class="big tap" id="start" href="#/lift/session/${up.id}">${
           active ? 'CONTINUE' : 'START'
         }</a>`
