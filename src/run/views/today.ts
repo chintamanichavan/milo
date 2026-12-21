@@ -1,5 +1,5 @@
 import { unlockAudio } from '../../audio';
-import { miloMark, watchGlyph } from '../../badge';
+import { miloMark } from '../../badge';
 import { esc } from '../../ui/dom';
 import { toast } from '../../ui/toast';
 import { nextRunDay } from '../ics';
@@ -21,10 +21,6 @@ import {
 import { WEEK_TIPS } from '../tips';
 import { TOTAL_RUNS, totalLine } from '../weeks';
 import { runSubNav } from './subnav';
-
-const watchHint = (recipe: string): string =>
-  `<details class="watch"><summary><span class="tap">${watchGlyph()} set up on Watch</span></summary>
-     <div><b>Workout → Outdoor Run → Create Custom</b><p>${recipe}</p></div></details>`;
 
 /** two hard runs in the last three is worth a quiet word */
 function hardLately(state: State, prog: string): boolean {
@@ -86,7 +82,6 @@ export function todayView(root: HTMLElement): () => void {
             ? `<h1>Week ${week}<span><i> · </i>Run ${run} of ${prog.runsPerWeek}</span></h1>
                <p class="line">${plan.label}.</p>
                <p class="line sub">${totalLine(plan)}</p>
-               ${watchHint(plan.watch)}
                ${live ? '' : `<a class="big tap" id="start" href="#/run/${prog.id}/${week}/${run}">START</a>`}
                <p class="line sub mid">${
                  state.completedRuns.length === 0

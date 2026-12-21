@@ -17,8 +17,6 @@ export interface Plan {
   /** which programme this run belongs to */
   programme?: string;
   label: string;
-  /** How to build this run as a custom interval workout on the Watch. */
-  watch: string;
   segments: Segment[];
   totalSec: number;
 }
@@ -42,72 +40,60 @@ const alt = (n: number, runSec: number, walkSec: number): Segment[] => {
 
 interface Shape {
   label: string;
-  watch: string;
   mid: Segment[];
 }
-
-const WARM_COOL = 'warm-up 5:00 · ';
-const straight = (mins: number): string => `${WARM_COOL}work ${mins}:00 · cool-down 5:00`;
 
 /** One entry per week. One shape = all three runs the same. */
 const WEEKS: Shape[][] = [
   [
     {
       label: 'Eight one-minute runs, ninety seconds of walking between',
-      watch: `${WARM_COOL}8 × (work 1:00 + recover 1:30) · cool-down 5:00`,
       mid: alt(8, 60, 90),
     },
   ],
   [
     {
       label: 'Six ninety-second runs, two minutes of walking between',
-      watch: `${WARM_COOL}6 × (work 1:30 + recover 2:00) · cool-down 5:00`,
       mid: alt(6, 90, 120),
     },
   ],
   [
     {
       label: 'Ninety seconds, then three minutes of running, twice through',
-      watch: `${WARM_COOL}2 × (work 1:30 + recover 1:30 + work 3:00 + recover 3:00) · cool-down 5:00`,
       mid: [r(90), w(90), r(180), w(180), r(90), w(90), r(180)],
     },
   ],
   [
     {
       label: 'Three minutes, five, three, then five again, walking between',
-      watch: `${WARM_COOL}work 3:00 · recover 1:30 · work 5:00 · recover 2:30 · work 3:00 · recover 1:30 · work 5:00 · cool-down 5:00`,
       mid: [r(180), w(90), r(300), w(150), r(180), w(90), r(300)],
     },
   ],
   [
     {
       label: 'Three five-minute runs, three minutes of walking between',
-      watch: `${WARM_COOL}3 × (work 5:00 + recover 3:00) · cool-down 5:00`,
       mid: alt(3, 300, 180),
     },
     {
       label: 'Two eight-minute runs, five minutes of walking between',
-      watch: `${WARM_COOL}2 × (work 8:00 + recover 5:00) · cool-down 5:00`,
       mid: alt(2, 480, 300),
     },
-    { label: 'Twenty minutes of running, no walk breaks', watch: straight(20), mid: [r(1200)] },
+    { label: 'Twenty minutes of running, no walk breaks', mid: [r(1200)] },
   ],
   [
     {
       label: 'Five minutes, then eight, then five, walking between',
-      watch: `${WARM_COOL}work 5:00 · recover 3:00 · work 8:00 · recover 3:00 · work 5:00 · cool-down 5:00`,
       mid: [r(300), w(180), r(480), w(180), r(300)],
     },
     {
       label: 'Two ten-minute runs, three minutes of walking between',
-      watch: `${WARM_COOL}2 × (work 10:00 + recover 3:00) · cool-down 5:00`,
       mid: alt(2, 600, 180),
     },
-    { label: 'Twenty-five minutes of running, no walk breaks', watch: straight(25), mid: [r(1500)] },
+    { label: 'Twenty-five minutes of running, no walk breaks', mid: [r(1500)] },
   ],
-  [{ label: 'Twenty-five minutes of running, no walk breaks', watch: straight(25), mid: [r(1500)] }],
-  [{ label: 'Twenty-eight minutes of running, no walk breaks', watch: straight(28), mid: [r(1680)] }],
-  [{ label: 'Thirty minutes of running, no walk breaks', watch: straight(30), mid: [r(1800)] }],
+  [{ label: 'Twenty-five minutes of running, no walk breaks', mid: [r(1500)] }],
+  [{ label: 'Twenty-eight minutes of running, no walk breaks', mid: [r(1680)] }],
+  [{ label: 'Thirty minutes of running, no walk breaks', mid: [r(1800)] }],
 ];
 
 export const TOTAL_WEEKS = WEEKS.length;
@@ -122,7 +108,6 @@ export function planFor(week: number, run: number): Plan {
     week,
     run,
     label: shape.label,
-    watch: shape.watch,
     segments,
     totalSec: segments.reduce((sum, s) => sum + s.sec, 0),
   };

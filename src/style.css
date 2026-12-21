@@ -276,49 +276,6 @@ a {
   text-align: center;
 }
 
-.watch {
-  margin-bottom: calc(var(--u) * 2);
-  color: var(--muted);
-  font-size: var(--t14);
-}
-
-.watch summary {
-  list-style: none;
-  cursor: pointer;
-}
-
-.watch summary::-webkit-details-marker {
-  display: none;
-}
-
-.watch summary .tap {
-  gap: var(--u);
-  text-decoration: underline;
-  text-decoration-style: dotted;
-  text-underline-offset: 4px;
-}
-
-.watch div {
-  display: grid;
-  gap: var(--u);
-  margin-bottom: var(--u);
-  padding: calc(var(--u) * 2);
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-}
-
-.watch b {
-  font: 500 var(--t12) / 1.4 var(--sans);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.watch p {
-  color: var(--text);
-  font: 400 var(--t12) / 1.7 var(--mono);
-  opacity: 0.8;
-}
-
 .grid {
   display: flex;
   gap: var(--u);

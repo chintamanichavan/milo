@@ -1,5 +1,4 @@
 import { planFor, type Plan, type Segment } from './weeks';
-import { clock } from '../ui/time';
 
 export interface Programme {
   id: string;
@@ -22,7 +21,6 @@ const wrap = (
   week: number,
   run: number,
   label: string,
-  watch: string,
   mid: Segment[],
 ): Plan => {
   const segments = [WARM, ...mid, COOL];
@@ -30,7 +28,6 @@ const wrap = (
     week,
     run,
     label,
-    watch,
     segments,
     totalSec: segments.reduce((s, x) => s + x.sec, 0),
     programme: id,
@@ -46,7 +43,6 @@ function stones(week: number, run: number): Plan {
     week,
     run,
     `${minutes}′ at a steady rhythm, ${bpm} steps a minute`,
-    `warm-up 5:00 · work ${minutes}:00 · cool-down 5:00`,
     [r(minutes * 60, { effort: 'steady', bpm })],
   );
 }
@@ -64,7 +60,6 @@ function speed(week: number, run: number): Plan {
     week,
     run,
     `${reps} × 1′ hard with 1′ easy between`,
-    `warm-up 5:00 · ${reps} × (work 1:00 + recover 1:00) · cool-down 5:00`,
     mid,
   );
 }
@@ -78,7 +73,6 @@ function stamina(week: number, run: number): Plan {
     week,
     run,
     `${total}′ continuous — easy, steady, then easy again`,
-    `warm-up 5:00 · work ${total}:00 · cool-down 5:00`,
     [
       r(block, { effort: 'easy' }),
       r(block, { effort: 'steady' }),
@@ -95,7 +89,6 @@ function bridge(week: number, run: number): Plan {
       week,
       run,
       '5 kilometres, however long it takes',
-      'warm-up 5:00 · work: 5 km · cool-down 5:00',
       [r(45 * 60, { effort: 'steady', untilKm: 5 })],
     );
   const minutes = week === 1 ? 32 : 35;
@@ -104,21 +97,8 @@ function bridge(week: number, run: number): Plan {
     week,
     run,
     `${minutes}′ steady, building towards 5 km`,
-    `warm-up 5:00 · work ${minutes}:00 · cool-down 5:00`,
     [r(minutes * 60, { effort: 'steady' })],
   );
-}
-
-/** how a run reads on the Watch, built from its segments */
-function recipe(segments: Segment[]): string {
-  return segments
-    .map((s, i) => {
-      if (i === 0) return `warm-up ${clock(s.sec)}`;
-      if (i === segments.length - 1) return `cool-down ${clock(s.sec)}`;
-      if (s.untilKm) return `work: ${s.untilKm} km`;
-      return `${s.kind === 'run' ? 'work' : 'recover'} ${clock(s.sec)}`;
-    })
-    .join(' · ');
 }
 
 /** every run block cut by a quarter, to the nearest five seconds; walks stay as they were */
@@ -129,7 +109,6 @@ function cut(plan: Plan): Plan {
   return {
     ...plan,
     label: `Easy week: ${plan.label.charAt(0).toLowerCase()}${plan.label.slice(1)}, each run a quarter shorter`,
-    watch: recipe(segments),
     segments,
     totalSec: segments.reduce((sum, s) => sum + s.sec, 0),
   };
@@ -140,7 +119,6 @@ const STRIDES = 'then 4 relaxed strides of 20 seconds';
 const withStrides = (plan: Plan): Plan => ({
   ...plan,
   label: `${plan.label}, ${STRIDES}`,
-  watch: `${plan.watch} · ${STRIDES}`,
 });
 
 const harder = (plan: Plan): Plan => {
@@ -158,26 +136,23 @@ function sharpen(week: number, run: number): Plan {
       const tempo = week === 13 ? 600 : 900;
       const minutes = tempo / 60;
       return wrap('road', week, run, `Tempo: ${minutes}′ comfortably hard between two easy five-minute runs`,
-        `warm-up 5:00 · work 5:00 · work ${clock(tempo)} (tempo) · work 5:00 · cool-down 5:00`,
         [r(300, { effort: 'easy' }), r(tempo, { effort: 'hard' }), r(300, { effort: 'easy' })]);
     }
     const km = week === 13 ? 5 : 6;
     return wrap('road', week, run, `Long easy run: ${km} kilometres, however long it takes`,
-      `warm-up 5:00 · work: ${km} km · cool-down 5:00`,
       [r(km * 9 * 60, { effort: 'easy', untilKm: km })]);
   }
   if (week === 15) {
     if (run === 1)
       return wrap('road', week, run, 'Race pace: three five-minute efforts, two minutes easy between',
-        'warm-up 5:00 · 3 × (work 5:00 + recover 2:00) · cool-down 5:00',
         [r(300, { effort: 'hard' }), w(120), r(300, { effort: 'hard' }), w(120), r(300, { effort: 'hard' })]);
-    return wrap('road', week, run, 'Twenty minutes, easy and relaxed', 'warm-up 5:00 · work 20:00 · cool-down 5:00',
+    return wrap('road', week, run, 'Twenty minutes, easy and relaxed',
       [r(1200, { effort: 'easy' })]);
   }
   if (run === 1)
-    return withStrides(wrap('road', week, run, 'Fifteen minutes easy', 'warm-up 5:00 · work 15:00 · cool-down 5:00',
+    return withStrides(wrap('road', week, run, 'Fifteen minutes easy',
       [r(900, { effort: 'easy' })]));
-  return wrap('road', week, run, 'Race day: Ravenswood Run 5K, 8 am', 'warm-up 5:00 · work: 5 km · cool-down 5:00',
+  return wrap('road', week, run, 'Race day: Ravenswood Run 5K, 8 am',
     [r(45 * 60, { effort: 'steady', untilKm: 5 })]);
 }
 
