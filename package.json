@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test:browser": "node tests/browser.test.mjs",
-    "test": "node src/run/gps.test.mjs && TZ=America/Chicago node src/run/road.test.mjs && node src/lift/progression.test.mjs && node src/body/rate.test.mjs && node src/plan/day.test.mjs && TZ=America/Chicago node src/week/model.test.mjs"
+    "test": "node src/run/gps.test.mjs && TZ=America/Chicago node src/run/road.test.mjs && node src/lift/progression.test.mjs && node src/body/rate.test.mjs && node src/plan/day.test.mjs && node src/brain/model.test.mjs && TZ=America/Chicago node src/week/model.test.mjs"
   },
   "devDependencies": {
     "playwright": "1.62.1",

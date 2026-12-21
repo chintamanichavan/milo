@@ -21,3 +21,5 @@ export const BODY_KEY = 'c25k.body.v1';
 export const WEEK_KEY = 'c25k.week.v1';
 /** the Plate tab: height, today's ticks, the weekly prep checklist */
 export const PLATE_KEY = 'c25k.plate.v1';
+/** words typed in the Brain tab but not saved yet; the notes themselves are in IndexedDB (see brain/store) */
+export const BRAIN_DRAFT_KEY = 'c25k.brain.draft.v1';

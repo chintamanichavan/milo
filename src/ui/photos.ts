@@ -66,17 +66,19 @@ export async function deletePhoto(id: string): Promise<void> {
 }
 
 /** Downscale before storing — a phone photo is far bigger than the app needs. */
-export async function savePhoto(file: Blob, maxWidth = 1200): Promise<string> {
-  const id = `p-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+export async function shrink(file: Blob, maxWidth: number): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, maxWidth / bitmap.width);
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);
   canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  const blob = await new Promise<Blob>((resolve) =>
-    canvas.toBlob((b) => resolve(b!), 'image/jpeg', 0.82),
+  bitmap.close();
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('could not read the photo'))), 'image/jpeg', 0.82),
   );
-  await put(id, blob);
-  return id;
+}
+
+export async function savePhoto(file: Blob, maxWidth = 1200): Promise<string> {
+  return putPhoto(await shrink(file, maxWidth));
 }
