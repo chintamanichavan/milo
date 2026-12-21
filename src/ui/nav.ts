@@ -1,6 +1,6 @@
 import { sheet } from './sheet';
 
-export type Tab = 'run' | 'lift' | 'week' | 'water' | 'plate';
+export type Tab = 'run' | 'lift' | 'week' | 'water' | 'plate' | 'brain';
 
 const G = (body: string): string =>
   `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none"
@@ -12,6 +12,7 @@ export const ICONS: Record<Tab | 'more' | 'settings', string> = {
   week: G('<rect x="3.5" y="5" width="17" height="15" rx="1"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M7.5 14.5l1.5 1.5 3-3"/>'),
   water: G('<path d="M12 3.2c3.6 4.6 6.2 8 6.2 11.1a6.2 6.2 0 0 1-12.4 0c0-3.1 2.6-6.5 6.2-11.1z"/><path d="M9 15.2a3 3 0 0 0 3 2.8"/>'),
   plate: G('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.8"/><path d="M12 3.5v4.2M12 16.3v4.2"/>'),
+  brain: G('<path d="M12 5.2v14M12 6.2a3 3 0 0 0-5.6-1 3 3 0 0 0-2 4.4 3.2 3.2 0 0 0 .3 5.3 3 3 0 0 0 3.6 3.9 2.6 2.6 0 0 0 3.7.4M12 6.2a3 3 0 0 1 5.6-1 3 3 0 0 1 2 4.4 3.2 3.2 0 0 1-.3 5.3 3 3 0 0 1-3.6 3.9 2.6 2.6 0 0 1-3.7.4"/>'),
   more: G('<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>'),
   settings: G('<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8"/>'),
 };
@@ -20,6 +21,7 @@ export const LINKS: { id: Tab; label: string; href: string; blurb: string }[] = 
   { id: 'run', label: 'Run', href: '#/', blurb: 'couch to 5K' },
   { id: 'lift', label: 'Lift', href: '#/lift', blurb: 'strength' },
   { id: 'week', label: 'Week', href: '#/week', blurb: 'clean, cook, workout, study' },
+  { id: 'brain', label: 'Brain', href: '#/brain', blurb: 'notes and study' },
   { id: 'water', label: 'Water', href: '#/water', blurb: 'drink up' },
   { id: 'plate', label: 'Plate', href: '#/plate', blurb: 'eat to the plan' },
 ];
@@ -30,7 +32,7 @@ import { TABS_KEY } from '../keys';
 /** four tabs across the bottom and More in the fifth slot; the rest live behind More */
 export const BAR_SLOTS = 4;
 
-const DEFAULT_ORDER: Tab[] = ['run', 'lift', 'week', 'water', 'plate'];
+const DEFAULT_ORDER: Tab[] = ['run', 'lift', 'week', 'brain', 'water', 'plate'];
 
 export function tabOrder(): Tab[] {
   try {

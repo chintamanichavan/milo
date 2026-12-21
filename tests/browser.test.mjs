@@ -1,8 +1,8 @@
 // Drives the built app in Chromium. Builds into a temporary folder, never dist/, because dist/ is live.
 // SITE=/path/to/build tests a build that already exists.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, cpSync, createReadStream, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright';
@@ -12,11 +12,40 @@ const site = join(dir, 'site');
 if (process.env.SITE) cpSync(process.env.SITE, site, { recursive: true });
 else execFileSync('npx', ['vite', 'build', '--outDir', site, '--logLevel', 'error'], { stdio: 'inherit' });
 
+// the real notes server, on a free port, with an empty database
+const brainBin = process.env.BRAIN ?? join(dir, 'brain');
+if (!process.env.BRAIN) execFileSync('go', ['build', '-o', brainBin, '.'], { cwd: 'server', stdio: 'inherit' });
+const brainPort = await new Promise((ok) => {
+  const probe = createServer().listen(0, '127.0.0.1', () => {
+    const { port } = probe.address();
+    probe.close(() => ok(port));
+  });
+});
+const brainData = join(dir, 'data');
+const startBrain = async () => {
+  const child = spawn(brainBin, ['-addr', `127.0.0.1:${brainPort}`, '-data', brainData], { stdio: 'ignore' });
+  for (let i = 0; i < 100; i++) {
+    if (await fetch(`http://127.0.0.1:${brainPort}/api/brain/health`).then((r) => r.ok, () => false)) return child;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error('the notes server did not start');
+};
+let brain = await startBrain();
+
 const TYPES = {
   '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json',
 };
 const server = createServer((req, res) => {
+  if (req.url.startsWith('/api/')) {
+    const { method, headers } = req;
+    const up = request({ port: brainPort, host: '127.0.0.1', path: req.url, method, headers }, (r) => {
+      res.writeHead(r.statusCode, r.headers);
+      r.pipe(res);
+    });
+    up.on('error', () => res.writeHead(502).end());
+    return void req.pipe(up);
+  }
   const path = normalize(new URL(req.url, 'http://x').pathname);
   const file = join(site, path === '/' ? 'index.html' : path);
   if (!existsSync(file)) return res.writeHead(404).end();
@@ -654,7 +683,7 @@ await test('every page', async (page) => {
     '#/lift', '#/lift/library', '#/lift/routines', `#/lift/routine/${routine}`, '#/lift/history', '#/lift/body',
     '#/lift/stats', '#/lift/progress', '#/lift/settings', '#/lift/report', '#/lift/data',
     '#/lift/exercise/mine', '#/lift/exercise/mine/guide', '#/lift/exercise/squat/guide',
-    '#/week', '#/week/plan', '#/week/train', '#/week/move', '#/week/day', '#/plate', '#/plate/numbers', '#/plate/prep', '#/plate/fuel', '#/water', '#/water/stats', '#/water/settings', '#/lift/session/',
+    '#/week', '#/week/plan', '#/week/train', '#/week/move', '#/week/day', '#/plate', '#/plate/numbers', '#/plate/prep', '#/plate/fuel', '#/brain', '#/brain/study', '#/brain/find', '#/brain/folder/area/Food', '#/water', '#/water/stats', '#/water/settings', '#/lift/session/',
   ];
   const leaks = [];
   const look = async (where) => {
@@ -832,13 +861,184 @@ await test('weekly rate', async (page) => {
   t('with the waist goal and the signs', ['goal under 90 cm', 'Signs to ease off', 'See a doctor if low mood stays.'].map((x) => body.includes(x)), [true, true, true]);
 });
 
+/* ---------- the second brain ---------- */
+
+const write = async (page, words) => {
+  await go(page, '#/brain');
+  await page.fill('#thought', words);
+  await page.click('#saveThought');
+  await page.waitForFunction(() => document.querySelector('#thought').value === '');
+};
+/** syncs now, and waits until nothing is waiting and the page has heard */
+const settle = async (page) => {
+  await go(page, '#/run/tips');
+  await go(page, '#/brain');
+  await page.waitForFunction(() => document.querySelector('#brStatus').textContent.includes('on your computer'));
+  await page.waitForTimeout(150);
+};
+const inbox = (page) => page.$$eval('#inbox .br-row b', (x) => x.map((e) => e.textContent));
+const noteOf = async (page, words) => {
+  await go(page, '#/brain/find');
+  await page.fill('#q', words);
+  await page.click('#found .br-row a');
+  await page.waitForSelector('.br-note');
+};
+
+await test('brain: write, file, find', async (page) => {
+  await go(page, '#/brain');
+  await page.fill('#thought', 'half a thou');
+  await page.reload();
+  await page.waitForSelector('#thought');
+  t('a half-typed thought survives a reload', await page.inputValue('#thought'), 'half a thou');
+  await write(page, NASTY);
+  await write(page, 'Ship the zebra app\nsee https://example.com/z.');
+  t('newest first', (await inbox(page)).slice(0, 2), ['Ship the zebra app', NASTY]);
+  await page.click('#inbox .br-row .link');
+  await page.fill('#newName', 'Zebra / one');
+  await page.click('#newIn [data-bucket=project]');
+  await page.waitForFunction(() => document.querySelectorAll('#inbox .br-row').length === 1);
+  t('filing takes it out of the inbox', await inbox(page), [NASTY]);
+  await go(page, '#/brain/find');
+  await page.click('.br-folders a[href*="project"]');
+  await page.waitForSelector('#folder .br-row');
+  t('a folder with a slash in its name opens', await text(page, 'h1'), 'Zebra / one');
+  await page.click('#folder .br-row a');
+  await page.waitForSelector('.br-note');
+  t('its link opens without the full stop', await page.getAttribute('.br-link', 'href'), 'https://example.com/z');
+  await page.fill('#title', 'Zebra launch');
+  await page.waitForTimeout(100);
+  await go(page, '#/brain/find');
+  await page.fill('#q', 'launch zebra');
+  await page.waitForSelector('#found .br-row');
+  t('found by any words, in any order', await page.$$eval('#found .br-row b', (x) => x.map((e) => e.textContent)), ['Zebra launch']);
+  await page.fill('#q', '');
+  await page.click('.br-folders a[href*="project"]');
+  await page.click('#change');
+  await page.click('#where [data-bucket=archive]');
+  await page.click('#apply');
+  await page.waitForFunction(() => location.hash.includes('/archive/'));
+  await page.waitForSelector('#folder .br-row');
+  t('a finished project moves to the archive whole', await page.$$eval('#folder .br-row', (x) => x.length), 1);
+  t('no typed text ran', await page.evaluate(() => window.__ran === undefined), true);
+});
+
+await test('brain: study', async (page) => {
+  // a Monday evening, which has a study block
+  await page.evaluate(() => localStorage.setItem('test.at', String(new Date('2026-12-14T19:45:00') - Date.now())));
+  await page.addInitScript(() => {
+    const shift = Number(localStorage.getItem('test.at') ?? 0);
+    const Real = Date;
+    window.Date = class extends Real {
+      constructor(...a) { a.length ? super(...a) : super(Real.now() + shift); }
+      static now() { return Real.now() + shift; }
+    };
+  });
+  await page.reload();
+  await go(page, '#/week');
+  await page.fill('#topic', 'Graphs');
+  await page.press('#topic', 'Tab');
+  await page.click('.wk-row a[href="#/brain/study"]');
+  await page.waitForSelector('#learned');
+  t('today\'s topic is filled in', await page.inputValue('#topic'), 'Graphs');
+  await page.fill('#learned', 'A tree has no cycles.');
+  await page.fill('#unclear', 'Why is BFS shortest?');
+  await page.fill('#source', 'CLRS');
+  await page.click('#saveStudy');
+  await page.waitForSelector('#study .br-row');
+  const page1 = await text(page, '#study');
+  t('it lists the topic and the open question', ['Why is BFS shortest?', '1 study note'].map((x) => page1.includes(x)), [true, true]);
+  t('the book stays for the next note', [await page.inputValue('#source'), await page.inputValue('#learned')], ['CLRS', '']);
+  t('Study is ticked on the week', (await stored(page, 'c25k.week.v1')).ticks['2026-12-14'], ['study']);
+  await page.click('#study .br-row a');
+  await page.waitForSelector('.br-note');
+  await page.fill('#unclear', '');
+  await page.waitForTimeout(100);
+  await go(page, '#/brain/study');
+  await page.waitForSelector('#study .br-row');
+  t('a question that is clear now is gone', (await text(page, '#study')).includes('Still unclear'), false);
+});
+
+await test('brain: two devices', async (page) => {
+  const other = await phone();
+  await go(page, '#/brain');
+  await page.context().setOffline(true);
+  await page.fill('#thought', 'written on the train');
+  await page.click('#saveThought');
+  await page.waitForFunction(() => document.querySelector('#brStatus').textContent.includes('waiting'));
+  t('offline, it is kept and says so', (await inbox(page))[0], 'written on the train');
+  await page.context().setOffline(false);
+  await settle(page);
+  await settle(other);
+  t('the other device gets it', (await inbox(other)).includes('written on the train'), true);
+
+  await noteOf(page, 'train');
+  await noteOf(other, 'train');
+  await page.context().setOffline(true);
+  await page.fill('#text', 'train, from the phone');
+  await other.fill('#text', 'train, from the laptop');
+  await settle(other);
+  await page.context().setOffline(false);
+  await settle(page);
+  await settle(other);
+  for (const [who, p] of [['phone', page], ['laptop', other]]) {
+    await go(p, '#/brain/find');
+    await p.fill('#q', 'train');
+    await p.waitForTimeout(200);
+    const found = await p.$$eval('#found .br-row', (x) => x.map((e) => e.textContent));
+    t(`two edits at once are both on the ${who}`, [found.length, found.some((x) => x.includes('from the laptop')), found.some((x) => x.includes('from the phone'))], [2, true, true]);
+  }
+
+  // open on both: one types, the other sees it
+  await noteOf(page, 'laptop');
+  await noteOf(other, 'laptop');
+  await page.fill('#text', 'train, agreed');
+  await page.waitForTimeout(2200);
+  await other.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await other.waitForFunction(() => document.querySelector('#text')?.value === 'train, agreed');
+  t('an open note shows the other device\'s edit', await other.inputValue('#text'), 'train, agreed');
+
+  await page.click('#delete');
+  await page.click('#delete');
+  await page.waitForFunction(() => !document.querySelector('.br-note'));
+  await settle(page);
+  await settle(other);
+  t('a deleted note goes from both', (await inbox(other)).includes('train, agreed'), false);
+  await other.context().close();
+});
+
+await test('brain: photos, and a lost database', async (page) => {
+  const png = await page.screenshot();
+  await go(page, '#/brain');
+  await page.fill('#thought', 'whiteboard');
+  await page.setInputFiles('#pick', { name: 'a.png', mimeType: 'image/png', buffer: png });
+  await page.waitForFunction(() => document.querySelector('#inbox .br-thumb')?.naturalWidth > 0);
+  t('a photo is saved with its words', (await inbox(page))[0], 'whiteboard');
+  await settle(page);
+  const seen = async () => {
+    const other = await phone();
+    await settle(other);
+    await noteOf(other, 'whiteboard');
+    await other.waitForFunction(() => document.querySelector('.br-photo')?.naturalWidth > 0);
+    await other.context().close();
+    return true;
+  };
+  t('the other device sees the photo', await seen(), true);
+
+  brain.kill();
+  await new Promise((ok) => brain.once('exit', ok));
+  rmSync(brainData, { recursive: true });
+  brain = await startBrain();
+  await settle(page);
+  t('an empty computer is filled again from the phone', await seen(), true);
+});
+
 /* ---------- the Health tab is gone ---------- */
 
 await test('health', async (page) => {
   await page.evaluate(() => localStorage.setItem('c25k.nav.v1', JSON.stringify({ order: ['health', 'run', 'lift', 'week', 'water'] })));
   await page.reload();
   await page.waitForSelector('.today');
-  t('a saved bar with Health in it still works', await page.$$eval('.bar-phone a', (x) => x.map((e) => e.dataset.tab)), ['run', 'lift', 'week', 'water']);
+  t('a saved bar with Health in it still works', await page.$$eval('.bar-phone a', (x) => x.map((e) => e.dataset.tab)), ['run', 'lift', 'week', 'brain']);
   await page.click('#moreTab');
   t('More has no Health', await page.$$eval('.sheet a[href*=health]', (x) => x.length), 0);
   await page.evaluate(() => document.querySelector('.sheet-host').remove());
@@ -848,6 +1048,7 @@ await test('health', async (page) => {
 
 await browser.close();
 server.close();
+brain.kill();
 rmSync(dir, { recursive: true });
 console.log(bad ? `${bad} FAILED` : 'browser: all green');
 process.exit(bad ? 1 : 0);

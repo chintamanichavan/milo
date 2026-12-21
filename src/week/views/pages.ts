@@ -74,7 +74,9 @@ export function weekView(root: HTMLElement): () => void {
         const go =
           s.id === 'workout' && !done && (kind.id === 'run' || kind.id === 'long' || kind.id === 'lift')
             ? `<a class="link tap" href="${kind.id === 'lift' ? '#/lift' : '#/'}">Open ${kind.id === 'lift' ? 'Lift' : 'Run'}</a>`
-            : '';
+            : s.id === 'study'
+              ? '<a class="link tap" href="#/brain/study">Notes</a>'
+              : '';
         const topic =
           s.id === 'study'
             ? `<input class="num wk-topic" id="topic" type="text" placeholder="Topic" maxlength="60" value="${esc(state.topics[key] ?? '')}">`

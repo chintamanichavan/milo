@@ -21,6 +21,7 @@ const chunks = {
   week: () => import('./week/views/pages'),
   water: () => import('./water/views/pages'),
   plate: () => import('./plate/views/pages'),
+  brain: () => import('./brain/views/pages'),
 };
 
 async function route(): Promise<void> {
@@ -30,7 +31,7 @@ async function route(): Promise<void> {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
   document.body.dataset.view = [parts[0] || 'today', parts[1]].filter(Boolean).join('-');
   const tab = (parts[0] || 'run') as Tab;
-  setActiveTab(['lift', 'week', 'water', 'plate'].includes(tab) ? tab : 'run');
+  setActiveTab(['lift', 'week', 'water', 'plate', 'brain'].includes(tab) ? tab : 'run');
 
   const mount = (next: () => void): void => {
     // a slow chunk must never render over a newer route
@@ -125,6 +126,21 @@ async function route(): Promise<void> {
   } else if (a === 'week') {
     const { weekView } = await chunks.week();
     mount(() => (cleanup = weekView(app)));
+  } else if (a === 'brain' && b === 'study') {
+    const { brainStudyView } = await chunks.brain();
+    mount(() => (cleanup = brainStudyView(app)));
+  } else if (a === 'brain' && b === 'find') {
+    const { brainFindView } = await chunks.brain();
+    mount(() => (cleanup = brainFindView(app)));
+  } else if (a === 'brain' && b === 'folder') {
+    const { brainFolderView } = await chunks.brain();
+    mount(() => (cleanup = brainFolderView(app, c, d ?? '')));
+  } else if (a === 'brain' && b === 'note') {
+    const { brainNoteView } = await chunks.brain();
+    mount(() => (cleanup = brainNoteView(app, c)));
+  } else if (a === 'brain') {
+    const { brainInboxView } = await chunks.brain();
+    mount(() => (cleanup = brainInboxView(app)));
   } else if (a === 'plate') {
     const { plateView } = await chunks.plate();
     mount(() => (cleanup = plateView(app, b ?? '')));
@@ -160,6 +176,9 @@ addEventListener('milo:water', () => {
 });
 void route();
 
+// notes written away from home are sent on whichever tab the app next opens
+setTimeout(() => void import('./brain/sync').then((m) => m.sync()), 2000);
+
 // the tab you are about to press is already on its way
 document.addEventListener(
   'pointerdown',
@@ -171,6 +190,7 @@ document.addEventListener(
     else if (where.includes('week')) void chunks.week();
     else if (where.includes('water')) void chunks.water();
     else if (where.includes('plate')) void chunks.plate();
+    else if (where.includes('brain')) void chunks.brain();
     else void chunks.run();
   },
   { passive: true, capture: true },
@@ -202,7 +222,7 @@ const updateSW = registerSW({
     document.dispatchEvent(new CustomEvent('milo:update-ready'));
     const settle = (): void => {
       const view = document.body.dataset.view ?? '';
-      const busy = view.startsWith('run-') || view === 'done' || view.startsWith('lift-session');
+      const busy = view.startsWith('run-') || view === 'done' || view.startsWith('lift-session') || view.startsWith('brain');
       if (busy) return;
       window.removeEventListener('hashchange', settle);
       void updateSW(true);
