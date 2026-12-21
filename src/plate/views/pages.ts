@@ -109,17 +109,17 @@ function numbersPage(): string {
     <p class="line sub">${n.foot}</p>`;
 }
 
-/** the plate as a circle: half bhaji, a quarter protein, a quarter rice */
+/** the plate as a circle, split as the plan draws it: 42% bhaji, 36% protein, 22% rice */
 function plateArt(): string {
   const arc = (from: number, to: number): string => {
     const p = (a: number): string => `${60 + 52 * Math.cos(a)} ${60 + 52 * Math.sin(a)}`;
     return `M60 60 L${p(from)} A52 52 0 ${to - from > Math.PI ? 1 : 0} 1 ${p(to)} Z`;
   };
-  const q = Math.PI / 2;
-  return `<svg viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Half bhaji and koshimbir, a quarter protein, a quarter rice">
-    <path d="${arc(-q, q)}" fill="var(--walk-dim)" stroke="var(--line)"/>
-    <path d="${arc(q, 2 * q)}" fill="var(--run-dim)" stroke="var(--line)"/>
-    <path d="${arc(2 * q, 3 * q)}" fill="var(--panel)" stroke="var(--muted)"/>
+  const at = (share: number): number => share * 2 * Math.PI - Math.PI / 2;
+  return `<svg viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="Plate split into vegetables, protein and one staple">
+    <path d="${arc(at(0), at(0.42))}" fill="var(--walk-dim)" stroke="var(--line)"/>
+    <path d="${arc(at(0.42), at(0.78))}" fill="var(--run-dim)" stroke="var(--line)"/>
+    <path d="${arc(at(0.78), at(1))}" fill="var(--panel)" stroke="var(--muted)"/>
   </svg>`;
 }
 

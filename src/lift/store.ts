@@ -147,6 +147,7 @@ export function loadLift(): LiftState {
       ...blank(),
       ...parsed,
       settings: { ...defaults(), ...(parsed.settings ?? {}) },
+      v: parsed.v, // blank() is already on the new version; old data must not borrow it
     };
     const before = state.v;
     migrate(state);
@@ -213,7 +214,7 @@ export const sessionName = (state: LiftState, session: Session): string =>
 /** Strength A and B take turns; routines put away or optional are left out. Undefined when none are left. */
 export function nextRoutine(state: LiftState): Routine | undefined {
   const turns = state.routines.filter(inRotation);
-  const last = state.sessions[state.sessions.length - 1];
+  const last = [...state.sessions].reverse().find((s) => turns.some((r) => r.id === s.routineId));
   if (!last) return turns[0];
   const at = turns.findIndex((r) => r.id === last.routineId);
   return turns[(at + 1) % turns.length];

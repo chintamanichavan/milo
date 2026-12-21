@@ -654,7 +654,7 @@ await test('every page', async (page) => {
     '#/lift', '#/lift/library', '#/lift/routines', `#/lift/routine/${routine}`, '#/lift/history', '#/lift/body',
     '#/lift/stats', '#/lift/progress', '#/lift/settings', '#/lift/report', '#/lift/data',
     '#/lift/exercise/mine', '#/lift/exercise/mine/guide', '#/lift/exercise/squat/guide',
-    '#/week', '#/week/plan', '#/water', '#/water/stats', '#/water/settings', '#/lift/session/',
+    '#/week', '#/week/plan', '#/week/train', '#/week/move', '#/week/day', '#/plate', '#/plate/numbers', '#/plate/prep', '#/plate/fuel', '#/water', '#/water/stats', '#/water/settings', '#/lift/session/',
   ];
   const leaks = [];
   const look = async (where) => {
@@ -695,6 +695,141 @@ await test('every page', async (page) => {
   await page.waitForSelector('.done.sealed');
   await look('the logged session');
   t('no page runs typed text', leaks, []);
+});
+
+/* ---------- the fat-loss plan ---------- */
+
+await test('a fresh phone has Strength A, B and C', async (page) => {
+  await go(page, '#/lift');
+  t('Strength A is the first up', await text(page, '.hero h1'), 'Strength A · not yet done');
+  await page.click('#start'); // nothing is stored until something happens
+  await page.waitForTimeout(400);
+  const l = await lift(page);
+  t('three routines, no Day A', l.routines.map((r) => r.name), ['Strength A', 'Strength B', 'Strength C']);
+  t('a superset is marked', l.routines[0].items.slice(-2).map((i) => i.group), [1, 1]);
+});
+
+await test('old lift data moves over safely', async (page) => {
+  await page.evaluate(() => {
+    const item = (exerciseId) => ({ exerciseId, sets: 3, low: 8, high: 12 });
+    const routines = [
+      { id: 'a', name: 'Day A', folder: 'Starter', items: [item('squat')] },
+      { id: 'b', name: 'Day B', folder: 'Starter', items: [item('ohp')] },
+      { id: 'mine', name: 'My own', folder: 'Routines', items: [item('curl')] },
+    ];
+    const sessions = [{ date: '2026-12-01T00:00:00Z', routineId: 'a', name: 'Day A', entries: [], durationSec: 9 }];
+    localStorage.setItem('c25k.lift.v1', JSON.stringify({ routines, sessions }));
+  });
+  await page.reload();
+  await go(page, '#/lift');
+  const l = await lift(page);
+  t('the plan comes first, then what he had', l.routines.map((r) => r.id), ['str-a', 'str-b', 'str-c', 'a', 'b', 'mine']);
+  t('Day A and Day B are in Old', l.routines.filter((r) => r.folder === 'Old').map((r) => r.name), ['Day A', 'Day B']);
+  t('his own routine stays where it was', l.routines[5].folder, 'Routines');
+  t('history is kept', l.sessions.length, 1);
+  t('Strength A is next', await text(page, '.hero h1'), 'Strength A · not yet done');
+  t('Old routines are not offered on the board', (await text(page, '.hero')).includes('Day B'), false);
+  await page.reload();
+  t('and it happens once', (await lift(page)).routines.length, 6);
+  await page.evaluate(() => {
+    const l = JSON.parse(localStorage.getItem('c25k.lift.v1'));
+    for (const routineId of ['str-a', 'str-c'])
+      l.sessions.push({ date: '2027-01-04T00:00:00Z', routineId, entries: [], durationSec: 9 });
+    localStorage.setItem('c25k.lift.v1', JSON.stringify(l));
+  });
+  await page.reload();
+  await page.waitForSelector('.hero h1');
+  t('an optional Strength C does not skip a turn', (await text(page, '.hero h1')).startsWith('Strength B'), true);
+});
+
+await test('the week moves to the plan once', async (page) => {
+  await page.evaluate(() => {
+    const ticks = { '2026-12-14': ['clean', 'cook'] };
+    const plan = ['lift', 'run', 'lift', 'run', 'lift', 'run', 'easy'];
+    localStorage.setItem('c25k.week.v1', JSON.stringify({ plan, ticks, topics: { '2026-12-14': 'graphs' } }));
+  });
+  await go(page, '#/week');
+  await page.reload();
+  const w = await stored(page, 'c25k.week.v1');
+  t('the new plan', w.plan, ['lift', 'run', 'lift', 'active', 'sport', 'lift', 'long']);
+  t('ticks and topics are kept', [w.ticks, w.topics], [{ '2026-12-14': ['clean', 'cook'] }, { '2026-12-14': 'graphs' }]);
+  t('Run follows: Sunday and Tuesday', (await stored(page, 'c25k.v1')).settings.reminder.days, [0, 2]);
+  await page.evaluate(() => {
+    const week = JSON.parse(localStorage.getItem('c25k.week.v1'));
+    week.plan[3] = 'easy';
+    localStorage.setItem('c25k.week.v1', JSON.stringify(week));
+  });
+  await page.reload();
+  t('a later change is left alone', (await stored(page, 'c25k.week.v1')).plan[3], 'easy');
+  await go(page, '#/week');
+  t('five systems on a day with all of them', (await page.$$('.wk-tick')).length >= 3, true);
+});
+
+await test('the plan pages open with the plan words', async (page) => {
+  await go(page, '#/week/train');
+  const train = await text(page, '.week');
+  t('Train', ['Ten hard sets a muscle. Easy runs. Sleep.', '20–35 min + 5 min balance', 'Skip it if Friday was hard.', '~7.5 h a week', 'Three signs it is working'].map((x) => train.includes(x)), [true, true, true, true, true]);
+  await go(page, '#/week/move');
+  const move = await text(page, '.week');
+  t('Move', ['Mobile, quick and hard to injure.', 'Couch stretch, 90/90 hips', '≤250', 'Wk 13–14 · Sharpen', 'Ladder drills are footwork practice'].map((x) => move.includes(x)), [true, true, true, true, true]);
+  t('sixteen weeks drawn', (await page.$$('.pl-road i')).length, 16);
+  await go(page, '#/week/day');
+  t('the day has thirteen slots', (await page.$$('.pl-slot')).length, 13);
+});
+
+await test('Plate', async (page) => {
+  await page.click('#moreTab');
+  t('Plate sits behind More', await page.$$eval('.sheet a[href="#/plate"]', (x) => x.length), 1);
+  await page.evaluate(() => document.querySelector('.sheet-host').remove());
+  await go(page, '#/plate');
+  await page.click('[data-t=lunch]');
+  await page.click('[data-t=water]');
+  const key = await page.evaluate(() => new Date().toLocaleDateString('en-CA'));
+  t('ticks are kept', (await stored(page, 'c25k.plate.v1')).days[key], ['lunch', 'water']);
+  await page.click('[data-t=lunch]');
+  t('and can be undone', (await stored(page, 'c25k.plate.v1')).days[key], ['water']);
+  await go(page, '#/plate/numbers');
+  await page.click('[data-cm="175"]');
+  t('height is kept', (await stored(page, 'c25k.plate.v1')).heightCm, 175);
+  await go(page, '#/plate');
+  t('and sets the protein', (await text(page, '.hero')).includes('115–140 g'), true);
+  await go(page, '#/plate/prep');
+  await page.click('[data-p=eggs]');
+  const prep = Object.values((await stored(page, 'c25k.plate.v1')).prep);
+  t('the prep list', prep, [['eggs']]);
+  const body = await text(page, '.week');
+  t('prep is whole', ['1 kg boneless chicken breast', 'Protein filter coffee', 'Frozen spinach or okra', 'Cooked chicken and usal keep 3–4 days chilled'].map((x) => body.includes(x)), [true, true, true, true]);
+  await go(page, '#/plate/fuel');
+  const fuel = await text(page, '.week');
+  t('fuel is whole', ['Fibre: from about 15 g to 30 g a day', '600 IU a day', '$270', 'Aldi River North, 30 W. Huron', 'Prices are mostly national listings'].map((x) => fuel.includes(x)), [true, true, true, true, true]);
+});
+
+await test('the road after Couch to 5K', async (page) => {
+  await page.evaluate(() => {
+    const completedRuns = [{ week: 9, run: 3, date: new Date().toISOString(), durationSec: 1800 }];
+    localStorage.setItem('c25k.v1', JSON.stringify({ completedRuns }));
+  });
+  await page.reload();
+  await page.waitForSelector('.today');
+  t('he lands on the road', (await text(page, '.hero .tag.section')).startsWith('Road to 25 April'), true);
+  t('with a race countdown', (await text(page, '.tipcard')).includes('8 am, Ravenswood Run 5K'), true);
+  t('and sixteen weeks of boxes', (await page.$$('.grid .col')).length, 16);
+  await go(page, '#/run/plans');
+  t('the plans page names the road first', (await text(page, '.card.plan b')), 'Road to 25 April');
+  t('and gives the phases', (await text(page, '.today')).includes('Wk 9–11 · Finish C25K'), true);
+});
+
+await test('weekly rate', async (page) => {
+  await page.evaluate(() => {
+    const day = (n) => new Date(Date.now() - n * 86_400_000).toLocaleDateString('en-CA');
+    const weights = [[10, 180], [9, 180], [8, 180], [3, 179], [2, 179], [1, 179]].map(([n, lb]) => ({ date: day(n), lb }));
+    localStorage.setItem('c25k.fuel.v1', JSON.stringify({ weights }));
+  });
+  await go(page, '#/lift/body');
+  t('the average, not the day', (await text(page, '.hero h1')).startsWith('179 lb'), true);
+  t('and the rate, calm', (await text(page, '.hero')).includes('-0.6% a week'), true);
+  const body = await text(page, '.lift-page');
+  t('with the waist goal and the signs', ['goal under 90 cm', 'Signs to ease off', 'See a doctor if low mood stays.'].map((x) => body.includes(x)), [true, true, true]);
 });
 
 /* ---------- the Health tab is gone ---------- */

@@ -5,7 +5,7 @@ import { toast } from '../../ui/toast';
 import { nextRunDay } from '../ics';
 import { clearLive, liveHref, loadLive } from '../live';
 import { planOf, programmeById } from '../plans';
-import { RACE_LINE, daysToRace } from '../road';
+import { RACE_LINE, daysToRace, roadWeekOn } from '../road';
 import { now } from '../../clock';
 import {
   claimCelebrate,
@@ -118,6 +118,7 @@ export function todayView(root: HTMLElement): () => void {
             ? `<div class="tipcard"><span class="tag">Race day · Sunday 25 April</span>
                  <b>${toRace === 0 ? 'Today' : toRace === 1 ? '1 day to go' : `${toRace} days to go`}</b>
                  <span class="line sub">${RACE_LINE}</span></div>
+               ${roadWeekOn(new Date(now())) === 0 ? '<p class="line sub">Week 1 starts Monday 4 January.</p>' : ''}
                <p class="line sub">Thursday is an optional easy run. Add it by hand in History.</p>`
             : ''
         }
